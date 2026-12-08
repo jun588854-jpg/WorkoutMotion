@@ -1,0 +1,22 @@
+{
+  "name": "workoutmotion",
+  "version": "1.0.0",
+  "description": "WorkoutMotion | 黑金健身实验短片",
+  "scripts": {
+    "new": "node src/cli.cjs new",
+    "preview": "node src/cli.cjs preview",
+    "render": "node src/cli.cjs render",
+    "test": "npm run library && node src/test-library.cjs && npm run preview -- template && npm run preview -- 82",
+    "library": "node src/build-library.cjs",
+    "postinstall": "node src/build-library.cjs"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "puppeteer-core": "25.17.0",
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
+  },
+  "private": true
+}

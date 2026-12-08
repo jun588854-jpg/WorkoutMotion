@@ -1,0 +1,40 @@
+{
+  "title": ["深蹲和臀推", "怎么选？"],
+  "scenes": [
+    { "type": "duo", "seconds": 3, "lines": ["深蹲和臀推", "怎么选？"] },
+    {
+      "type": "squat",
+      "seconds": 3,
+      "lines": ["深蹲", "髋和膝一起弯曲"],
+      "highlight": "both"
+    },
+    { "type": "thrust", "seconds": 3, "lines": ["臀推", "看髋部怎么动"] },
+    {
+      "type": "groups",
+      "seconds": 4,
+      "lines": ["34 人完成研究", "两组练了 9 周"],
+      "groups": [
+        ["深蹲组", 16],
+        ["臀推组", 18]
+      ]
+    },
+    { "type": "reveal", "seconds": 3, "lines": ["两组臀肌", "增长相近"] },
+    {
+      "type": "squat",
+      "seconds": 4,
+      "lines": ["大腿前侧", "深蹲组增长更多"],
+      "highlight": "quads"
+    },
+    {
+      "type": "credits",
+      "seconds": 6,
+      "lines": ["研究说明", "实验对象为训练新手"],
+      "notes": [
+        "金色标记主要发力部位",
+        "亮度不代表增肌幅度",
+        "Plotkin 等 · Frontiers in Physiology · 2023",
+        "DOI 10.3389/fphys.2023.1279170"
+      ]
+    }
+  ]
+}

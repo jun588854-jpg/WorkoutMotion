@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>WorkoutMotion · 模型与动效库</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c0d10;
+      color: #eee;
+      font:
+        16px/1.6 "Microsoft YaHei",
+        sans-serif;
+    }
+    main {
+      max-width: 1080px;
+      margin: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5vw;
+      align-items: center;
+      padding: 4vh 30px;
+    }
+    canvas {
+      width: 100%;
+      max-height: 91vh;
+      object-fit: contain;
+    }
+    h1 {
+      font-size: 30px;
+      margin: 4px 0 16px;
+    }
+    small {
+      color: #ffc362;
+      letter-spacing: 3px;
+    }
+    button,
+    select {
+      background: #23252a;
+      color: white;
+      font: inherit;
+      border: 1px solid #42434a;
+      border-radius: 8px;
+      padding: 8px 14px;
+      margin: 4px 4px 4px 0;
+      cursor: pointer;
+    }
+    button.active,
+    #save {
+      background: #ffc362;
+      color: #17110a;
+      border-color: #ffc362;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 13px;
+    }
+    input,
+    select {
+      width: 67%;
+      accent-color: #ffc362;
+    }
+    pre {
+      padding: 14px;
+      background: #18191d;
+      color: #ffd89b;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13px;
+    }
+    p {
+      color: #abaeb8;
+      font-size: 14px;
+    }
+    @media (max-width: 750px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px;
+        gap: 12px;
+      }
+      canvas {
+        height: 44vh;
+      }
+    }
+  </style>
+  <main>
+    <canvas id="model" width="1080" height="1920"></canvas>
+    <section>
+      <small>WORKOUT MOTION　/　01</small>
+      <h1>模型与动效库</h1>
+      <div id="items"></div>
+      <label
+        >高亮肌群<select id="muscle">
+          <option value="glutes">臀肌</option>
+          <option value="both">臀肌与大腿前侧</option>
+          <option value="quads">股四头肌</option>
+          <option value="inner">内收肌群</option>
+        </select></label
+      >
+      <label
+        >动效<select id="effect">
+          <option value="none">无</option>
+          <option value="kinetic">逐字弹入</option>
+          <option value="strip">横向揭字</option>
+          <option value="sweep">扫描光</option>
+          <option value="rings">重拍扩散</option>
+          <option value="halo">金色光晕</option>
+        </select></label
+      >
+      <label
+        >相机角度<input id="angle" type="range" min="-180" max="180" value="52"
+      /></label>
+      <label
+        >动作进度<input id="pose" type="range" min="0" max="100" value="85"
+      /></label>
+      <p>
+        拖动进度可定格。导出时去掉背景，保留选中的动效和模型自带的地面光影。
+      </p>
+      <button id="toggle">暂停</button><button id="save">导出透明 PNG</button>
+      <pre id="code"></pre>
+    </section>
+  </main>
+  <script src="three.min.js"></script>
+  <script src="workout-motion.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      canvas = $("model"),
+      wm = createWorkoutMotion(THREE, canvas);
+    const names = {
+      squat: "深蹲",
+      thrust: "臀推",
+      barbell: "杠铃",
+      plate: "杠铃片",
+      bench: "训练凳",
+    };
+    let kind = "squat",
+      running = true,
+      t = 0,
+      last = 0;
+    function select(k) {
+      kind = k;
+      $("angle").value = {
+        squat: 52,
+        thrust: 20,
+        bench: 35,
+        plate: 27,
+        barbell: 64,
+      }[k];
+      $("muscle").disabled = kind !== "squat";
+      $("pose").disabled = !["squat", "thrust"].includes(kind);
+      for (const el of $("items").children)
+        el.classList.toggle("active", el.dataset.id === k);
+    }
+    for (const [k, v] of Object.entries(names)) {
+      let b = document.createElement("button");
+      b.textContent = v;
+      b.dataset.id = k;
+      b.onclick = () => select(k);
+      $("items").append(b);
+    }
+    select(kind);
+    function play(v) {
+      running = v;
+      $("toggle").textContent = v ? "暂停" : "播放";
+    }
+    $("toggle").onclick = () => play(!running);
+    $("pose").oninput = () => play(false);
+    function paint(transparent = false) {
+      wm.clear();
+      if (!transparent) wm.backdrop();
+      let angle = (+$("angle").value * Math.PI) / 180,
+        fx = $("effect").value,
+        phase = +$("pose").value / 100;
+      const options = { angle: +angle.toFixed(3) };
+      const actor = ["squat", "thrust"].includes(kind);
+      if (actor) {
+        Object.assign(options, {
+          motion: kind,
+          phase,
+          seconds: +t.toFixed(2),
+          highlight: kind === "squat" ? $("muscle").value : "glutes",
+        });
+        wm.actor(options);
+      } else {
+        options.scale = { bench: 395, plate: 1000, barbell: 251 }[kind];
+        wm.equipment(kind, options);
+      }
+      let p = t % 2.4;
+      const args = {
+        none: [],
+        kinetic: [names[kind], 300, 110, "#ffc362", p],
+        strip: [names[kind], 300, 110, p],
+        sweep: [490 + 410 * p],
+        rings: [p],
+        halo: [540, 960, 360, "#ffae3344"],
+      }[fx];
+      if (fx !== "none") wm[fx](...args);
+      $("code").textContent =
+        "wm." +
+        (actor ? "actor(" : 'equipment("' + kind + '", ') +
+        JSON.stringify(options) +
+        ");" +
+        (fx === "none"
+          ? ""
+          : "\nwm." + fx + "(" + JSON.stringify(args).slice(1, -1) + ");");
+      window.audit = [];
+    }
+    $("save").onclick = () => {
+      paint(true);
+      let a = document.createElement("a");
+      a.download = kind + ".png";
+      a.href = canvas.toDataURL();
+      a.click();
+      paint();
+    };
+    function loop(ms) {
+      if (running) {
+        t += Math.min(0.1, (ms - last) / 1000);
+        $("pose").value = 50 + 48 * Math.cos(t * 2.5);
+      }
+      last = ms;
+      paint();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</html>
