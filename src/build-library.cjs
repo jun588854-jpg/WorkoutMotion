@@ -19,3 +19,20 @@ fs.copyFileSync(
 fs.copyFileSync("node_modules/three/LICENSE", "out/library/THREE-LICENSE.txt");
 fs.copyFileSync("src/gallery.html", "out/library/index.html");
 console.log("out/library/index.html");
+const benchParts = [
+  "core",
+  "sculpt",
+  "model",
+  "micro",
+  "film",
+  "cover",
+  "product",
+  "api",
+]
+  .map((name) => read("src/bench/" + name + ".js"))
+  .join("\n");
+fs.writeFileSync(
+  "out/library/bench.js",
+  "window.createBenchStudio=function(THREE,film){\n" + benchParts + "\n};\n",
+);
+fs.copyFileSync("src/bench/index.html", "out/library/bench.html");

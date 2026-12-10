@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>女生卧推 · WorkoutMotion</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b0b10;
+      color: #eee;
+      font: 16px/1.6 system-ui;
+      margin: 0;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(220px, 390px) minmax(315px, 450px);
+      gap: 5vw;
+      max-width: 1000px;
+      margin: auto;
+      padding: 5vh 24px;
+    }
+    canvas {
+      width: 100%;
+      max-height: 89vh;
+      object-fit: contain;
+      background: black;
+    }
+    a,
+    b,
+    small {
+      color: #ffd163;
+    }
+    button,
+    select {
+      background: #262631;
+      color: white;
+      border: 1px solid #41414a;
+      border-radius: 7px;
+      padding: 9px 14px;
+      font: inherit;
+      margin: 4px 4px 4px 0;
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #ffd163;
+    }
+    label {
+      display: block;
+      margin: 9px 0;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ffd163;
+    }
+    input[type="file"] {
+      max-width: 100%;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #393942;
+      margin: 20px 0;
+    }
+    h1 {
+      margin: 8px 0;
+    }
+    p {
+      font-size: 14px;
+      color: #bcbcca;
+    }
+    @media (max-width: 680px) {
+      main {
+        display: block;
+      }
+      canvas {
+        height: 50vh;
+      }
+    }
+  </style>
+  <main>
+    <canvas id="film"></canvas>
+    <section>
+      <a href="index.html">← 模型与动效库</a>
+      <h1>女生卧推与产品动效</h1>
+      <button id="play">播放</button> <b id="time"></b
+      ><input
+        aria-label="时间"
+        type="range"
+        id="seek"
+        min="0"
+        max="46.16"
+        step=".01"
+        value="21.5"
+      />
+      <div id="clips"></div>
+      <hr />
+      <small>自由调整卧推姿势</small>
+      <label
+        >推起高度<input
+          id="lift"
+          type="range"
+          min="0"
+          max="1"
+          step=".01"
+          value=".85"
+      /></label>
+      <label
+        >机位<input
+          id="angle"
+          type="range"
+          min="-1.45"
+          max="1.45"
+          step=".01"
+          value="-.55"
+      /></label>
+      <label
+        ><input id="light" type="checkbox" checked /> 肌肉高亮　<input
+          id="alpha"
+          type="checkbox"
+        />
+        透明背景</label
+      >
+      <button id="save">保存当前帧</button
+      ><button id="portrait">3:4 封面</button
+      ><button id="wide">4:3 封面</button>
+      <hr />
+      <small>替换当前页面素材</small><br />
+      <select id="slot">
+        <option value="jar">瓶身</option>
+        <option value="sachet">袋装</option>
+        <option value="candy">单颗</option>
+        <option value="comparison">对比物</option>
+        <option value="fruit">口味</option>
+      </select>
+      <input id="image" type="file" accept="image/*" />
+      <p>使用已去除背景和多余留白的图片。仅在浏览器内处理，刷新后恢复示例。</p>
+    </section>
+  </main>
+  <script src="three.min.js"></script>
+  <script src="bench.js"></script>
+  <script>
+    const el = (id) => document.getElementById(id),
+      studio = createBenchStudio(THREE, el("film")),
+      s = el("seek");
+    let id = 0,
+      custom = false;
+    function stop() {
+      cancelAnimationFrame(id);
+      id = 0;
+      el("play").textContent = "播放";
+    }
+    function show() {
+      custom = false;
+      studio.frame(+s.value);
+      el("time").textContent = Number(s.value).toFixed(2) + " / 46.20 s";
+    }
+    function pose() {
+      stop();
+      custom = true;
+      studio.pose({
+        lift: +el("lift").value,
+        angle: +el("angle").value,
+        highlight: el("light").checked,
+        transparent: el("alpha").checked,
+      });
+      el("time").textContent = "自由机位";
+    }
+    for (let k of ["lift", "angle", "light", "alpha"]) el(k).oninput = pose;
+    s.oninput = () => {
+      stop();
+      show();
+    };
+    el("play").onclick = () => {
+      if (id) return stop();
+      if (+s.value >= 46.16) s.value = 0;
+      let base = performance.now() - 1000 * s.value;
+      el("play").textContent = "暂停";
+      function run() {
+        s.value = (performance.now() - base) / 1000;
+        show();
+        if (+s.value >= 46.16) return stop();
+        id = requestAnimationFrame(run);
+      }
+      run();
+    };
+    for (let [name, x] of Object.entries({
+      照镜子: 6,
+      卧推: 9,
+      微观: 14,
+      转折: 20.26,
+      粉剂: 27,
+      撕袋: 29.7,
+      对比: 32,
+      成分: 35.6,
+      指标签: 38.4,
+      入口: 41,
+    })) {
+      let b = document.createElement("button");
+      b.textContent = name;
+      b.onclick = () => {
+        stop();
+        s.value = x;
+        show();
+      };
+      el("clips").append(b);
+    }
+    el("image").onchange = async (e) => {
+      const file = e.target.files[0],
+        key = el("slot").value;
+      if (!file) return;
+      const bitmap = await createImageBitmap(file);
+      studio.replace(key, bitmap);
+      bitmap.close();
+      e.target.value = "";
+      if (!custom) show();
+    };
+    for (let k of ["save", "portrait", "wide"])
+      el(k).onclick = () => {
+        stop();
+        const a = document.createElement("a");
+        a.download = k + ".png";
+        a.href =
+          k === "save" ? el("film").toDataURL() : studio.cover(k === "wide");
+        a.click();
+        custom ? pose() : show();
+      };
+    show();
+  </script>
+</html>

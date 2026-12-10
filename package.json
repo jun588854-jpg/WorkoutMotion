@@ -6,7 +6,7 @@
     "new": "node src/cli.cjs new",
     "preview": "node src/cli.cjs preview",
     "render": "node src/cli.cjs render",
-    "test": "npm run library && node src/test-library.cjs && npm run preview -- template && npm run preview -- 82",
+    "test": "npm run library && node src/test-library.cjs && npm run preview -- template && npm run preview -- 82 && node src/test-bench.cjs",
     "library": "node src/build-library.cjs",
     "postinstall": "node src/build-library.cjs"
   },
