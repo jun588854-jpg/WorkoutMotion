@@ -144,11 +144,21 @@ function girl(mode, u, glow = 0) {
   for (let [g, k] of [
     [waist, 0],
     [top77, 4],
-    [tights, 6],
+    ...(mir ? [] : [[tights, 6]]),
     [belt, 11],
     [hem, 9],
   ])
     obj(g, H, 1, 1, 1, k).rotation.z = angle;
+  if (mir)
+    pelvis(
+      H,
+      V(0.026, 0.495, 0),
+      D.clone().sub(H).normalize(),
+      0,
+      0,
+      false,
+      true,
+    );
   seg(D, head, 0.055, 0.053);
   let rz = angle + nod;
   function Q(x, y, z = 0) {
@@ -161,9 +171,24 @@ function girl(mode, u, glow = 0) {
       ? add(tie, -0.13, 0.096, 0.172)
       : add(tie, -0.081 - 0.031 * sin(t * 3), -0.28, 0.027);
   ball(tie, 0.05, 0.052, 0.053, 4);
-  let arch = bench
-    ? add(tie, -0.073, 0.071, 0.078)
-    : add(tie, -0.083, 0.027, 0);
+  // Combed arcs converge at the tie and follow the head's local tilt.
+  for (const s of [-1, 1]) {
+    for (const i of [0, 1, 2]) {
+      const k = i * 0.012;
+      sweep5(
+        "temple" + s + i,
+        [
+          Q(0.086, 0.073 + k, 0.071 * s),
+          Q(0.038, 0.066 + k, (0.113 - 0.005 * i) * s),
+          Q(-0.027, 0.052 + k, (0.122 - 0.004 * i) * s),
+          Q(-0.086, 0.05 + k, (0.1 - 0.004 * i) * s),
+          tie,
+        ],
+        [0.002, 0.009, 0.012, 0.013, 0.007],
+        8,
+      );
+    }
+  }
   pony5(tie, bench, tail, mode, u);
   let B = bench ? V(-0.149 - 0.101 * u, 0.845 + 0.338 * u, 0) : null;
   for (let s of [-1, 1]) {
@@ -183,8 +208,7 @@ function girl(mode, u, glow = 0) {
     seg(foot, add(foot, 0, 0.078, 0), 0.046, 0.046, 5, cyl, 0);
     for (let b of [0.059, 0.071])
       rod(add(foot, 0, b, 0), add(foot, 0, b + 0.005, 0), 0.047, 4);
-    obj(shoe, add(foot, 0.048, -0.037, 0), 0.134, 0.071, 0.066, 5);
-    ball(add(foot, 0.052, -0.078, 0), 0.138, 0.022, 0.07, 11);
+    trainers(foot, 0.108, s, 9);
     let sh = off(D, 0.15 * s),
       h = bench
         ? off(B, 0.317 * s)
@@ -216,21 +240,10 @@ function girl(mode, u, glow = 0) {
       bench ? V(0.49, -0.64, 0.86 * s) : V(-0.68, -1, 0.44 * s),
     );
     limb5("arm" + s, sh, elbow, h);
-    if (bench && glow > 0) {
-      seg(
-        sh.clone().lerp(elbow, 0.08),
-        sh.clone().lerp(elbow, 0.8),
-        0.068,
-        0.065,
-        1,
-      );
-      seg(
-        L(0.076, 0.423, 0.017 * s),
-        add(sh, 0.008, 0.018, 0),
-        0.072,
-        0.061,
-        1,
-      );
+    if (bench) {
+      pressAnatomy(L, sh, elbow, h, s, u, glow);
+      wrapBand(elbow, h, 0.765, 0.903, 0.037, 8);
+      wrapBand(elbow, h, 0.798, 0.825, 0.038, 9);
     }
     if (mode === "point") grip6(h, elbow, s, u);
     else hand5(h, elbow, s, bench, eat || mode === "hold");
@@ -244,7 +257,7 @@ function girl(mode, u, glow = 0) {
   }
   return B;
 }
-function bench77(sit = false) {
+function bench77(sit = false, rack = true) {
   let x = sit ? -0.39 : -0.129;
   block(V(x, 0.427, 0), 1.145, 0.091, 0.315, 2);
   block(V(x, 0.368, 0), 1.085, 0.043, 0.245, 11);
@@ -257,7 +270,7 @@ function bench77(sit = false) {
     for (let s of [-1, 1])
       block(V(a, 0.036, 0.24 * s), 0.133, 0.072, 0.062, 11);
   }
-  if (!sit)
+  if (!sit && rack)
     for (let s of [-1, 1]) {
       let z = 0.478 * s;
       for (let l = -5; l <= 5; l++)

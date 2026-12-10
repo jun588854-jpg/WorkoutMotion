@@ -72,6 +72,9 @@ let html =
   JSON.stringify(ep).replaceAll("<", "\\u003c") +
   ";\n" +
   read("src/rig.js") +
+  read("src/finish.js") +
+  read("src/muscle.js") +
+  read("src/pelvis.js") +
   read("src/equipment.js") +
   read("src/effects.js") +
   "\n" +

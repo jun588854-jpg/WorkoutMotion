@@ -21,6 +21,8 @@ function actor({
   motion = "squat",
   phase = 0.85,
   angle = 0.91,
+  equipmentVisible = true,
+  style = "fiber",
   highlight = "glutes",
   x = 540,
   y = 960,
@@ -30,6 +32,8 @@ function actor({
   seconds = 0,
 } = {}) {
   if (!["squat", "thrust"].includes(motion)) throw Error("Unknown motion");
+  hideEquipment = !equipmentVisible;
+  muscleStyle = style;
   time = seconds;
   window.audit = [];
   return view(
@@ -38,7 +42,7 @@ function actor({
     y,
     scale,
     angle,
-    { glutes: 0, both: 1, quads: 2, inner: 3 }[highlight] ?? 0,
+    { glutes: 0, both: 1, quads: 2, inner: 3, hamstrings: 4 }[highlight] ?? 0,
     focus,
     tilt,
     x,
@@ -60,6 +64,8 @@ function snapshot() {
     materials = new Map();
   for (const item of pool.slice(0, j)) {
     const mesh = item.clone();
+    if (item.geometry.userData.poseDependent)
+      mesh.geometry = item.geometry.clone();
     if (!materials.has(item.material))
       materials.set(item.material, item.material.clone());
     mesh.material = materials.get(item.material);

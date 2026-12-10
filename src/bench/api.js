@@ -38,16 +38,34 @@ function pose({
   lift = 0.82,
   angle = -0.5,
   zoom = 520,
+  equipmentVisible = true,
   highlight = true,
+  style = "fiber",
+  target = "all",
+  tilt = 0.46,
+  focus = 0,
   transparent = false,
 } = {}) {
   t = 0;
   c.clearRect(0, 0, 1080, 1920);
   if (!transparent) gym();
   start();
-  bench77();
-  bar(girl("press", cl(lift), highlight ? 1 : 0));
-  draw(V(0.015, 0.663, 0), angle, 0.46, zoom, 552, 1010, !transparent);
+  bench77(false, equipmentVisible);
+  muscleStyle = style;
+  pressTarget = target;
+  const pos = girl("press", cl(lift), highlight ? 1 : 0);
+  if (equipmentVisible) bar(pos);
+  muscleStyle = "fiber";
+  pressTarget = "all";
+  draw(
+    V(0.015, 0.663, 0).lerp(V(-0.166, 0.747, 0.113), focus),
+    angle,
+    tilt,
+    zoom,
+    552,
+    1010,
+    !transparent,
+  );
 }
 return {
   frame,

@@ -16,7 +16,7 @@ const T = THREE,
   ease = (x) => 0.5 - 0.5 * cos(pi * cl(x)),
   G = "#ffc362",
   W = "#fffaf4";
-R.setSize(1120, 1120);
+R.setSize(1616, 1616);
 function sculpt(fn) {
   let g = new T.SphereGeometry(1, 48, 36),
     a = g.attributes.position;
@@ -61,7 +61,7 @@ function mat(v) {
   return new T.ShaderMaterial({
     uniforms: { kind: { value: v }, tick: { value: 0 } },
     vertexShader: `varying vec3 N,P;void main(){N=normalMatrix*normal;P=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 N,P;uniform float kind,tick;void main(){vec3 n=normalize(N);float rim=pow(1.-abs(n.z),2.4);float l=max(0.,dot(n,normalize(vec3(-.45,.85,.24))));vec3 k=vec3(.099,.101,.118)+vec3(.19,.20,.232)*l*l+vec3(.68,.69,.74)*rim*(.65+.35*n.y)+.053*pow(max(n.x,0.),4.);if(kind==1.){float a=P.y-.65*P.x*P.x-.22*P.z*P.z;float stripe=pow(.5+.5*cos(a*22.+.6*sin(tick*4.)),5.);k=mix(vec3(.34,.155,.07),vec3(1.,.52,.12),.5+.41*cos(a*3.+1.1+.16*sin(tick*3.)))+stripe*vec3(.56,.49,.31)+rim*.35;}if(kind==2.)k=vec3(.095+.14*l+.2*rim+.11*pow(l,12.));if(kind==3.)k=vec3(.49+.31*l+.17*rim+.105*sin(8.*n.y));gl_FragColor=vec4(k,1.);}`,
+    fragmentShader: `varying vec3 N,P;uniform float kind,tick;void main(){vec3 n=normalize(N);float rim=pow(1.-abs(n.z),2.4);float l=max(0.,dot(n,normalize(vec3(-.45,.85,.24))));vec3 k=vec3(.099,.101,.118)+vec3(.19,.20,.232)*l*l+vec3(.68,.69,.74)*rim*(.65+.35*n.y)+.053*pow(max(n.x,0.),4.);k=vec3(.103,.113,.142)+vec3(.25,.27,.32)*pow(max(0.,dot(n,normalize(vec3(-.52,.84,.45)))),2.)+vec3(.54,.60,.71)*rim*(.69+.31*n.y)+vec3(.22,.17,.105)*pow(max(0.,dot(n,normalize(vec3(.88,.48,.11)))),4.);if(kind==1.){float a=P.y-.65*P.x*P.x-.22*P.z*P.z;float stripe=pow(.5+.5*cos(a*22.+.6*sin(tick*4.)),5.);k=mix(vec3(.34,.155,.07),vec3(1.,.52,.12),.5+.41*cos(a*3.+1.1+.16*sin(tick*3.)))+stripe*vec3(.56,.49,.31)+rim*.35;}if(kind==2.)k=vec3(.095+.14*l+.2*rim+.11*pow(l,12.));if(kind==22.){k=vec3(.122+.18*l+.25*rim+.11*pow(l,12.));float r=length(P.xz);k*=vec3(.86,.89,.97);if(abs(P.y)>.48){k+=.095*(1.-smoothstep(.0,.008,abs(r-.83)));k+=.19*(1.-smoothstep(.0,.015,abs(r-.38)));k+=vec3(.45,.29,.105)*(1.-smoothstep(.009,.017,abs(r-.894)));}}if(kind==3.)k=vec3(.49+.31*l+.17*rim+.105*sin(8.*n.y));gl_FragColor=vec4(k,1.);}`,
   });
 }
 let M = [0, 1, 2, 3].map(mat);
@@ -74,7 +74,7 @@ function obj(g, p, x, y, z, k = 0) {
   }
   o.visible = true;
   o.geometry = g;
-  o.material = M[k];
+  o.material = g === plate && k === 2 ? plateFinish : M[k];
   o.position.copy(p);
   o.scale.set(x, y, z);
   o.quaternion.identity();
@@ -95,9 +95,14 @@ function seg(a, b, r, w = r, k = 0, g = geo, ext = 0.65) {
   o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
   return o;
 }
+function contourBone(g, a, b) {
+  const v = b.clone().sub(a),
+    o = obj(g, a, 1, v.length(), 1);
+  o.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize());
+}
 function body(h, u, leg, t) {
   j = 0;
-  M.forEach((m) => (m.uniforms.tick.value = t));
+  M[1].uniforms.tick.value = t;
   let A = V(h ? 1.53 : 0, 0.21665, 0),
     K = V(sin(0.04 + 0.55 * u), 0.22 + cos(0.04 + 0.55 * u), 0),
     H = K.clone().add(V(-sin(0.07 + 1.59 * u), cos(0.07 + 1.59 * u), 0)),
@@ -126,25 +131,28 @@ function body(h, u, leg, t) {
     head.y = 1.61 + 0.07 * u;
     head.x = -1.305;
   }
-  seg(H, D, 0.331, 0.392, 0, geo, 0.68);
-  ball(D.clone().lerp(H, 0.22), 0.31, 0.318, 0.418);
+  const torso = obj(trunk, H, 1, H.distanceTo(D), 1);
+  torso.quaternion.setFromUnitVectors(V(0, 1, 0), axis);
   obj(skull, head, 0.335, 0.396, 0.325).rotation.z = h ? 0.83 : 0.11;
   seg(D, head, 0.14, 0.15);
-  ball(H, 0.327, 0.318, 0.43);
+  pelvis(H, K, axis, leg, u, h);
   let B = h
     ? H.clone().add(V(0.018, 0.346, 0))
     : D.clone().add(V(-0.178, 0.095, 0));
-  if (h) seg(V(B.x, B.y, -0.53), V(B.x, B.y, 0.53), 0.083, 0.083, 2, cyl, 0);
+  if (h && !hideEquipment)
+    seg(V(B.x, B.y, -0.53), V(B.x, B.y, 0.53), 0.083, 0.083, 2, cyl, 0);
   for (let s of [-1, 1]) {
     let off = (v, z) => v.clone().add(V(0, 0, s * z)),
       a = off(A, h ? 0.32 : leg === 3 ? 0.52 : 0.255),
       k = off(K, h ? 0.32 : leg === 3 ? 0.53 : 0.267),
       b = off(H, leg === 3 ? 0.29 : 0.226),
       d = off(D, 0.413);
-    seg(a, k, 0.168, 0.158, 0, calf, 0.84);
-    seg(k, b, 0.249, 0.214, 0, geo, 0.87);
-    ball(k, 0.152, 0.15, 0.151);
-    obj(shoe, a.clone().add(V(0.139, -0.112, 0)), 0.365, 0.161, 0.173);
+    contourBone(shinShape, a, k);
+    contourBone(thighShape, k, b);
+    ball(k, 0.148, 0.143, 0.143);
+    trainers(a, 0.271, s, graphite + 2);
+    wrapBand(a, k, 0.03, 0.184, 0.118, graphite);
+    wrapBand(a, k, 0.15, 0.169, 0.12, graphite + 1);
     let hand = off(B, h ? 0.8 : 0.805),
       v = hand.clone().sub(d),
       dist = v.length(),
@@ -166,49 +174,39 @@ function body(h, u, leg, t) {
       Math.abs(hand.x - B.x) + Math.abs(hand.y - B.y),
       h ? D.y - 0.147 - 1.148 : 0,
     ]);
-    seg(D, d, 0.159, 0.163, 0, geo, 0.77);
-    ball(d, 0.15, 0.148, 0.148);
-    seg(d, el, 0.147, 0.139);
-    seg(el, hand, 0.117, 0.119);
-    ball(hand, 0.115, 0.112, 0.128);
-    for (let f = -1; f < 3; f++)
-      ball(
-        hand.clone().add(V(0.038, 0.052, s * f * 0.049)),
-        0.109,
-        0.084,
-        0.031,
-      );
-    let gl = b.clone().add(V(h ? 0 : -0.043, h ? -0.108 : -0.013, s * 0.032));
-    let o = ball(gl, 0.257, 0.237, 0.211, leg >= 2 ? 0 : 1);
-    o.rotation.z = h ? 0.01 : -0.87;
-    if (leg) {
-      let f = k.clone().sub(b).normalize(),
-        out = V(-f.y, f.x, 0);
-      if (leg === 3) out = V(0.54, 0.23, -s * 0.87);
-      seg(
-        b.clone().lerp(k, 0.16).addScaledVector(out, 0.126),
-        b.clone().lerp(k, 0.81).addScaledVector(out, 0.112),
-        leg === 3 ? 0.132 : 0.151,
-        leg === 3 ? 0.149 : 0.181,
-        1,
-      );
+    seg(D.clone().lerp(H, 0.092), d, 0.167, 0.168, 0, geo, 0.91);
+    contourBone(upperArmShape, el, d);
+    contourBone(lowerArmShape, hand, el);
+    ball(el, 0.103, 0.106, 0.1);
+    wrapBand(hand, el, 0.129, 0.267, 0.103, graphite + 3);
+    wrapBand(hand, el, 0.222, 0.24, 0.105, graphite + 2);
+    const grip = (x, y, z) => hand.clone().add(V(x, y, z * s));
+    ball(grip(-0.021, 0, 0), 0.093, 0.091, 0.111);
+    for (let i = 0; i < 4; i++) {
+      const z = (i - 1.5) * 0.05;
+      seg(grip(-0.04, 0.046, z), grip(0.043, 0.068, z), 0.031, 0.026);
+      seg(grip(0.043, 0.068, z), grip(0.07, -0.023, z), 0.029, 0.024);
     }
+    seg(grip(-0.054, -0.043, -0.08), grip(0.045, -0.055, -0.062), 0.039, 0.036);
+    lowerAnatomy(b, k, s, leg, u);
   }
-  bar(B);
-  let shaft = pool[j - 11];
-  if (
-    shaft.scale.y < 3.49 ||
-    Math.abs(shaft.position.x - B.x) > 1e-6 ||
-    Math.abs(shaft.position.y - B.y) > 1e-6
-  )
-    throw Error("shaft");
-  for (let m of pool.slice(j - 10, j)) {
+  if (!hideEquipment) {
+    bar(B);
+    let shaft = pool[j - 11];
     if (
-      Math.abs(m.position.z) + m.scale.y * 0.5 >
-        shaft.scale.y * 0.5 + 0.00001 ||
-      Math.abs(m.position.x - B.x) + Math.abs(m.position.y - B.y) > 1e-6
+      shaft.scale.y < 3.49 ||
+      Math.abs(shaft.position.x - B.x) > 1e-6 ||
+      Math.abs(shaft.position.y - B.y) > 1e-6
     )
-      throw Error("hub");
+      throw Error("shaft");
+    for (let m of pool.slice(j - 10, j)) {
+      if (
+        Math.abs(m.position.z) + m.scale.y * 0.5 >
+          shaft.scale.y * 0.5 + 0.00001 ||
+        Math.abs(m.position.x - B.x) + Math.abs(m.position.y - B.y) > 1e-6
+      )
+        throw Error("hub");
+    }
   }
   pool.slice(j).forEach((o) => (o.visible = false));
   return { H, D, K, B };
@@ -270,7 +268,7 @@ function view(
   let [gx, gy] = proj(H);
   c.save();
   c.globalCompositeOperation = "lighter";
-  halo(gx, gy, scale * 0.56, "#ff801528");
+  if (muscleStyle !== "off" && leg < 2) halo(gx, gy, scale * 0.56, "#ff801528");
   c.restore();
   return [H, K, D, B].map(proj);
 }
