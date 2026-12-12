@@ -35,7 +35,8 @@ function actor({
   angle = 0.91,
   equipmentVisible = true,
   character = "sport",
-  style = "fiber",
+  style = character === "kinetic" ? "xray" : "fiber",
+  opacityUnderSkin = 1,
   highlight = "glutes",
   x = 540,
   y = 960,
@@ -49,6 +50,7 @@ function actor({
   const standing = motion === "stand";
   hideEquipment = standing || !equipmentVisible;
   selectMale(character);
+  xrayOpacity = cl(opacityUnderSkin);
   muscleStyle = standing ? "off" : style;
   time = seconds;
   window.audit = [];
@@ -86,8 +88,17 @@ function snapshot() {
     const mesh = item.clone();
     if (item.geometry.userData.poseDependent)
       mesh.geometry = item.geometry.clone();
-    if (!materials.has(item.material))
-      materials.set(item.material, item.material.clone());
+    if (!materials.has(item.material)) {
+      const copy = item.material.clone();
+      // Three copies the uniform array but shares its vectors. Poses retained
+      // in a snapshot must not move when the next frame updates the renderer.
+      for (const u of Object.values(copy.uniforms || {})) {
+        if (Array.isArray(u.value) && u.value[0]?.isVector4) {
+          u.value = u.value.map((v) => v.clone());
+        }
+      }
+      materials.set(item.material, copy);
+    }
     mesh.material = materials.get(item.material);
     group.add(mesh);
   }

@@ -96,6 +96,11 @@
       <small>WORKOUT MOTION　/　01</small>
       <h1>模型与动效库</h1>
       <a
+        href="compare.html"
+        style="color: #ffd163; display: block; margin-bottom: 12px"
+        >肌肉透视 · 动作演示与对照 →</a
+      >
+      <a
         href="gym.html"
         style="color: #ffd163; display: block; margin-bottom: 12px"
         >器材馆 · 21 件器材和动作示范 →</a
@@ -124,6 +129,7 @@
           "
         >
           <option value="sculpted">封面男生 · v10</option>
+          <option value="kinetic">肌肉透视 · v11</option>
           <option value="rounded">封面男生 · v9</option>
           <option value="continuous">封面男生 · v8</option>
           <option value="figure">封面男生 · v7</option>
@@ -234,6 +240,7 @@
         Object.assign(options, {
           motion: kind,
           character: $("character").value,
+          style: $("character").value === "kinetic" ? "xray" : "fiber",
           phase,
           seconds: +t.toFixed(2),
           highlight: kind === "squat" ? $("muscle").value : "glutes",

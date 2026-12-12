@@ -76,24 +76,44 @@ const fs = require("node:fs"),
           }
         }
       }
-      for (const [motion, phase] of [
-        ["squat", 0],
-        ["squat", 0.55],
-        ["squat", 0.98],
-        ["thrust", 0],
-        ["thrust", 0.5],
-        ["thrust", 1],
-      ]) {
-        wm.actor({
-          character: "sculpted",
-          motion,
-          phase,
-          style: "off",
-        });
-        const surfaces = wm
-          .snapshot()
-          .children.filter((m) => m.geometry.userData.continuousBody);
-        if (surfaces.length !== 1) throw Error("Missing continuous body");
+      function checkBenchContact(body, pad, vertices, phase) {
+        if (!pad) throw Error("Missing hip-thrust bench");
+        body.updateMatrixWorld();
+        const { min, max } = new THREE.Box3().setFromObject(pad);
+        const ray = new THREE.Raycaster();
+        ray.ray.direction.set(0, -1, 0);
+        const p = new THREE.Vector3();
+        let clearance = Infinity;
+        // Raycast against the rounded cushion, including the sloping edge
+        // under the shoulder blades. A flat bounding box overstates contact.
+        for (const i of vertices) {
+          p.fromBufferAttribute(
+            body.geometry.attributes.position,
+            i,
+          ).applyMatrix4(body.matrixWorld);
+          if (
+            p.x < min.x ||
+            p.x > max.x ||
+            p.z < min.z ||
+            p.z > max.z ||
+            p.y > max.y + 0.02
+          )
+            continue;
+          ray.ray.origin.set(p.x, max.y + 0.1, p.z);
+          const top = ray.intersectObject(pad, false)[0];
+          if (top) clearance = Math.min(clearance, p.y - top.point.y);
+        }
+        if (!(Math.abs(clearance) <= 0.02))
+          throw Error("Hip-thrust bench clearance: " + [phase, clearance]);
+      }
+      function checkBody(character, motion, phase) {
+        const label = [character, motion, phase].join(" ");
+        const meshes = wm.snapshot().children;
+        const surfaces = meshes.filter(
+          (m) => m.geometry.userData.continuousBody,
+        );
+        if (surfaces.length !== 1)
+          throw Error("Missing continuous body: " + label);
         const g = surfaces[0].geometry,
           parent = new Map();
         function root(i) {
@@ -116,9 +136,36 @@ const fs = require("node:fs"),
           parent.size < 1000 ||
           new Set([...parent.keys()].map(root)).size !== 1
         )
-          throw Error(
-            "Disconnected torso or limbs in " + motion + " at " + phase,
+          throw Error("Disconnected torso or limbs: " + label);
+        for (const i of parent.keys()) {
+          for (const attr of [g.attributes.position, g.attributes.normal])
+            if (!Number.isFinite(attr.getX(i) + attr.getY(i) + attr.getZ(i)))
+              throw Error("Non-finite body vertex: " + label);
+        }
+        if (character === "kinetic" && motion === "thrust") {
+          const pad = meshes.find(
+            (m) => m.geometry.type === "BoxGeometry" && m.scale.x > 1,
           );
+          checkBenchContact(surfaces[0], pad, parent.keys(), phase);
+        }
+        return surfaces[0];
+      }
+      for (const [motion, phase] of [
+        ["stand", 0],
+        ["squat", 0],
+        ["squat", 0.55],
+        ["squat", 0.98],
+        ["squat", 1],
+        ["thrust", 0],
+        ["thrust", 0.25],
+        ["thrust", 0.5],
+        ["thrust", 0.75],
+        ["thrust", 1],
+      ]) {
+        for (const character of ["sculpted", "kinetic"]) {
+          wm.actor({ character, motion, phase, style: "off" });
+          checkBody(character, motion, phase);
+        }
       }
       // During deep flexion, each ray starts and ends inside a different
       // body part. It must exit the first surface before entering the next.
@@ -164,7 +211,7 @@ const fs = require("node:fs"),
         checkGap("thigh and calf", thigh, knee.value.clone().lerp(ankle, 0.52));
         checkGap("arm and chest", arm, chest.clone().lerp(hip.value, 0.35));
         checkGap("arm and forearm", arm, elbow.value.clone().lerp(grip, 0.6));
-        if (character === "sculpted") {
+        if (character === "sculpted" || character === "kinetic") {
           const up = chest.clone().sub(hip.value).normalize();
           const forward = new THREE.Vector3(up.y, -up.x, 0);
           // The split between the thighs should never cut into the lower abdomen.
@@ -178,7 +225,52 @@ const fs = require("node:fs"),
         }
       }
       checkSquat("rounded", 1);
-      for (const phase of [0.8, 0.9, 0.96, 1]) checkSquat("sculpted", phase);
+      for (const phase of [0.8, 0.9, 0.96, 1])
+        for (const character of ["sculpted", "kinetic"])
+          checkSquat(character, phase);
+
+      // Measure the skin itself, independent of camera, highlights and handle.
+      // Project the forearm onto the plane across the upper arm to find the
+      // inside of the curl, then sample three points over the muscle belly.
+      function bicepsRadius(character, phase, style = "off") {
+        const { hands } = wm.gym("dumbbell", { character, phase, style });
+        const body = checkBody(character, "dumbbell", phase);
+        body.material.side = THREE.DoubleSide;
+        body.updateMatrixWorld();
+        const { shoulder, elbow } = body.material.uniforms;
+        const hand = hands.find((h) => h.z * elbow.value.z > 0);
+        const axis = elbow.value.clone().sub(shoulder.value).normalize();
+        const inward = hand
+          .clone()
+          .sub(elbow.value)
+          .projectOnPlane(axis)
+          .normalize();
+        let sum = 0;
+        for (const t of [0.44, 0.52, 0.6]) {
+          const p = shoulder.value.clone().lerp(elbow.value, t);
+          const ray = new THREE.Raycaster(p, inward, 0, 0.28);
+          const hit = ray.intersectObject(body, false)[0];
+          if (!hit || hit.distance < 0.09)
+            throw Error("Missing upper arm: " + [character, phase, t]);
+          sum += hit.distance;
+        }
+        return sum / 3;
+      }
+      const extended = bicepsRadius("kinetic", 0);
+      const halfway = bicepsRadius("kinetic", 0.5);
+      const curled = bicepsRadius("kinetic", 1);
+      const baseline =
+        bicepsRadius("sculpted", 1) - bicepsRadius("sculpted", 0);
+      // Uniformly thickening the arm should not qualify as contraction.
+      if (
+        !(extended < halfway && halfway < curled) ||
+        curled - extended < baseline + 0.004
+      )
+        throw Error(
+          "No biceps deformation: " + [extended, halfway, curled, baseline],
+        );
+      if (Math.abs(curled - bicepsRadius("kinetic", 1, "fiber")) > 1e-5)
+        throw Error("Highlight changed arm shape");
       const athletic = silhouette("athletic", "fiber");
       if (
         athletic !== silhouette("athletic", "off") ||

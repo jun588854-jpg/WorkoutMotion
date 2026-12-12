@@ -2,11 +2,13 @@
 // Each chain sweeps tapered cross sections. Blending happens once between
 // chains; increasing the sampling density does not inflate the silhouette.
 function createContinuousBody() {
-  const step = 0.032,
-    cap = 52000;
+  const cap = 64000;
   const geometry = new T.BufferGeometry();
   const positions = new T.Float32BufferAttribute(new Float32Array(cap * 3), 3);
   const normals = new T.Float32BufferAttribute(new Float32Array(cap * 3), 3);
+  // Preserve which surface is on top when two limbs overlap in projection.
+  const layers = new T.Float32BufferAttribute(new Float32Array(cap * 3), 3);
+  geometry.setAttribute("layers", layers);
   const indices = new T.BufferAttribute(new Uint32Array(cap * 6), 1);
   geometry.setAttribute("position", positions);
   geometry.setAttribute("normal", normals);
@@ -15,6 +17,7 @@ function createContinuousBody() {
   geometry.userData.continuousBody = true;
   studioMeshes.add(geometry);
   const uniforms = {
+    ...muscleUniforms(),
     neighbours: coverOccluders,
     hip: { value: V() },
     up: { value: V() },
@@ -30,15 +33,35 @@ function createContinuousBody() {
   };
   const material = new T.ShaderMaterial({
     uniforms,
-    vertexShader: coverSkin.vertexShader,
+    vertexShader: `attribute vec3 layers;
+      varying vec3 layer;
+      varying vec3 worldPoint,N,localEye,localNormal;
+      void main(){
+        layer=layers;
+        worldPoint=position;
+        N=normalMatrix*normal;
+        localNormal=normal;
+        vec3 viewRay = isOrthographic ? vec3(0.,0.,1.) : -(modelViewMatrix*vec4(position,1.)).xyz;
+        localEye=viewRay*normalMatrix;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
     fragmentShader:
       coverLightGLSL +
+      muscleVolumeGLSL +
       `
- varying vec3 N;uniform vec3 hip,up,back,knee,shoulder,elbow,armTarget;
+ varying vec3 N,localEye,localNormal;uniform vec3 hip,up,back,knee,shoulder,elbow,armTarget;
  uniform float roundedHip,zone,detail,armGlow;
  void main(){
   vec3 n=normalize(N),normalWorld=normalize((vec4(n,0.)*viewMatrix).xyz),p=worldPoint;
   p.z=abs(p.z);normalWorld.z*=sign(worldPoint.z);
+  if (bellyCount > 0) {
+    vec3 eye=normalize(localEye);
+    normalWorld=normalize(localNormal);
+    normalWorld.z*=sign(worldPoint.z);
+    eye.z*=sign(worldPoint.z);
+    gl_FragColor=vec4(insideMuscles(p,normalWorld,eye,coverLight(n)),1.);
+    return;
+  }
   vec3 q=p-hip;float u=dot(q,up),b=dot(q,back),side=p.z;
   // Open fibres run from the upper, outer hip towards the thigh insertion.
   // Their ends dissolve across the surface, leaving the lower edge untraced.
@@ -57,7 +80,7 @@ function createContinuousBody() {
     }
   }
   if(zone>1.)mask=0.;
-  vec3 axis=normalize(knee-hip),foot=p-vec3(hip.xy,.21);float along=dot(foot,axis);
+  vec3 axis=normalize(knee-(roundedHip>2.5?thighRoot:hip)),foot=p-(roundedHip>2.5?thighRoot:vec3(hip.xy,.21));float along=dot(foot,axis);
   vec3 front=normalize(vec3(-axis.y,axis.x,0.));
   vec3 dir=zone==3.?vec3(0.,0.,-1.):zone==4.?-front:front;
   float leg=(1.-smoothstep(.54,1.,pow((along-.51)/.48,2.)+(1.-dot(dir,normalWorld))*1.36))
@@ -75,6 +98,7 @@ function createContinuousBody() {
   M.push(material);
   let field = new Float32Array(),
     part = new Float32Array(),
+    owners = new Uint8Array(),
     ids = new Int32Array(),
     last = "";
   const edges = [];
@@ -137,7 +161,9 @@ function createContinuousBody() {
     return Math.min(a, b) - (d * d) / (4 * k);
   }
   function shape({ H, D, K, A, b, k, a, d, el, hand, head }, zone, band) {
+    const step = kineticMale ? 0.028 : 0.032;
     const key =
+      String(kineticMale) +
       String(roundedMale) +
       String(sculptedMale) +
       [H, D, b, k, a, d, el, hand, head]
@@ -151,7 +177,19 @@ function createContinuousBody() {
     bisector.z = 0;
     bisector.normalize();
     const rear = V(-bisector.y, bisector.x, 0);
-    uniforms.roundedHip.value = sculptedMale ? 2 : roundedMale ? 1 : 0;
+    const pose = { H, D, b, k, a, d, el, hand };
+    const anatomy = kineticMale
+      ? kineticAnatomy(pose, spine, front, bisector, rear)
+      : null;
+    updateMuscles(uniforms, anatomy, pose, zone, band, bisector, rear);
+    uniforms.thighRoot.value.copy(b);
+    uniforms.roundedHip.value = kineticMale
+      ? 3
+      : sculptedMale
+        ? 2
+        : roundedMale
+          ? 1
+          : 0;
     uniforms.hip.value.copy(H);
     uniforms.up.value.copy(bisector);
     uniforms.back.value.copy(rear);
@@ -161,7 +199,11 @@ function createContinuousBody() {
     uniforms.zone.value = muscleStyle === "off" ? 5 : zone;
     uniforms.detail.value = muscleStyle === "fiber" ? 1 : 0;
     uniforms.armGlow.value = band && muscleStyle !== "off" ? 1 : 0;
-    if (band) uniforms.armTarget.value.copy(band.normal).normalize();
+    if (band)
+      uniforms.armTarget.value
+        .copy(anatomy ? anatomy.inside : band.normal)
+        .normalize()
+        .multiplyScalar(anatomy && band.extensor ? -1 : 1);
     if (key !== last) {
       const lerp = (x, y, t) => x.clone().lerp(y, t);
       const spinePoint = (t, shift = 0) =>
@@ -198,9 +240,9 @@ function createContinuousBody() {
       if (sculptedMale) {
         // Separate the shoulder cap and biceps with a shallow taper.
         const humerus = el.clone().sub(d).normalize();
-        const curl = cl(
-          (1 - humerus.dot(hand.clone().sub(el).normalize())) / 2,
-        );
+        const curl = kineticMale
+          ? 0
+          : cl((1 - humerus.dot(hand.clone().sub(el).normalize())) / 2);
         const bulge = V(-humerus.y, humerus.x, 0).normalize();
         arm.splice(
           1,
@@ -288,6 +330,7 @@ function createContinuousBody() {
       if (field.length < total) {
         field = new Float32Array(total);
         part = new Float32Array(total);
+        owners = new Uint8Array(total);
         ids = new Int32Array(total);
       }
       field.fill(2, 0, total);
@@ -368,12 +411,34 @@ function createContinuousBody() {
             }
           }
         }
+        const relief =
+          anatomy &&
+          (!mirror
+            ? anatomy.trunk
+            : mirror === "leg"
+              ? joint === b
+                ? anatomy.upperLeg
+                : anatomy.lowerLeg
+              : joint === d
+                ? anatomy.arm
+                : anatomy.forearm);
+        const owner = !mirror ? 3 : joint === b ? 1 : joint === d ? 2 : 0;
         // Both sides share a lattice plane. Soften the central cleft only
         // close to the midline and leave the two weight-bearing legs distinct.
         for (let z = mid; z < nz; z++)
           for (let j = 0; j < slab; j++) {
             const q = z * slab + j;
             let s = part[q];
+            if (relief && Math.abs(s) < 0.13) {
+              const fade = cl((0.13 - Math.abs(s)) / 0.05);
+              s -=
+                fade *
+                relief(
+                  low.x + (j % nx) * step,
+                  low.y + Math.floor(j / nx) * step,
+                  low.z + z * step,
+                );
+            }
             if (mirror === "leg" && z - mid < 4)
               s -=
                 0.017 *
@@ -417,6 +482,10 @@ function createContinuousBody() {
               if (!sculptedMale && mirror === "leg" && z - mid < 3)
                 result = Math.max(result, mix(-0.22, 0.024 - Z, release));
             }
+            if (kineticMale && (!mirror || s < prev)) {
+              owners[q] = owner;
+              owners[(nz - 1 - z) * slab + j] = owner;
+            }
             field[q] = result;
             field[(nz - 1 - z) * slab + j] = field[q];
           }
@@ -424,29 +493,30 @@ function createContinuousBody() {
       chain(trunk, 0.085, false);
       // Add shallow paired pectoral planes and a tapered hollow between the
       // shoulder blades directly to the trunk field before the arms blend in.
-      for (let z = mid; z < nz; z++)
-        for (let y = 1; y < ny - 1; y++)
-          for (let x = 1; x < nx - 1; x++) {
-            const q = x + y * nx + z * slab;
-            if (Math.abs(field[q]) > 0.09) continue;
-            const X = low.x + x * step - H.x,
-              Y = low.y + y * step - H.y,
-              Z = low.z + z * step;
-            const t = (X * spine.x + Y * spine.y) / torsoLength,
-              f = X * front.x + Y * front.y;
-            if (t < 0.43 || t > 1.1) continue;
-            const gauss = (d, r) => Math.exp((-d * d) / (r * r));
-            const pec =
-              0.038 *
-                gauss(t - 0.78 - 0.08 * Z, 0.12) *
-                gauss(Z - 0.214, 0.18) -
-              0.012 * gauss(t - 0.665, 0.04) * gauss(Z - 0.22, 0.17);
-            const scap =
-              0.024 * gauss(t - 0.79, 0.17) * gauss(Z - 0.238, 0.13) -
-              0.015 * gauss(Z, 0.065) * gauss(t - 0.78, 0.22);
-            field[q] -= (f > 0 ? pec : scap) * cl(Math.abs(f) / 0.2);
-            field[x + y * nx + (nz - 1 - z) * slab] = field[q];
-          }
+      if (!kineticMale)
+        for (let z = mid; z < nz; z++)
+          for (let y = 1; y < ny - 1; y++)
+            for (let x = 1; x < nx - 1; x++) {
+              const q = x + y * nx + z * slab;
+              if (Math.abs(field[q]) > 0.09) continue;
+              const X = low.x + x * step - H.x,
+                Y = low.y + y * step - H.y,
+                Z = low.z + z * step;
+              const t = (X * spine.x + Y * spine.y) / torsoLength,
+                f = X * front.x + Y * front.y;
+              if (t < 0.43 || t > 1.1) continue;
+              const gauss = (d, r) => Math.exp((-d * d) / (r * r));
+              const pec =
+                0.038 *
+                  gauss(t - 0.78 - 0.08 * Z, 0.12) *
+                  gauss(Z - 0.214, 0.18) -
+                0.012 * gauss(t - 0.665, 0.04) * gauss(Z - 0.22, 0.17);
+              const scap =
+                0.024 * gauss(t - 0.79, 0.17) * gauss(Z - 0.238, 0.13) -
+                0.015 * gauss(Z, 0.065) * gauss(t - 0.78, 0.22);
+              field[q] -= (f > 0 ? pec : scap) * cl(Math.abs(f) / 0.2);
+              field[x + y * nx + (nz - 1 - z) * slab] = field[q];
+            }
       if (roundedMale) {
         const kneeIndex = leg.findIndex((n) => n.p === k);
         const elbowIndex = arm.findIndex((n) => n.p === el);
@@ -536,6 +606,9 @@ function createContinuousBody() {
               low.y + (y + sy) * step,
               low.z + (z + sz) * step,
             );
+            let legWeight = 0,
+              armWeight = 0,
+              backWeight = 0;
             let dx = 0,
               dy = 0,
               dz = 0;
@@ -545,11 +618,17 @@ function createContinuousBody() {
                   (b & 1 ? sx : 1 - sx) *
                   (b & 2 ? sy : 1 - sy) *
                   (b & 4 ? sz : 1 - sz);
+              if (kineticMale) {
+                if (owners[q] === 1) legWeight += w;
+                if (owners[q] === 2) armWeight += w;
+                if (owners[q] === 3) backWeight += w;
+              }
               dx += w * (field[q + 1] - field[q - 1]);
               dy += w * (field[q + nx] - field[q - nx]);
               dz += w * (field[q + slab] - field[q - slab]);
             }
             const inv = 1 / Math.max(1e-7, Math.hypot(dx, dy, dz));
+            layers.setXYZ(count, legWeight, armWeight, backWeight);
             normals.setXYZ(count++, dx * inv, dy * inv, dz * inv);
             if (field[i + 1] < 0 !== sign) face(i, nx, slab, sign);
             if (field[i + nx] < 0 !== sign) face(i, slab, 1, sign);
@@ -559,7 +638,8 @@ function createContinuousBody() {
         throw Error("Body surface capacity");
       if (sculptedMale) softenSurface(count, nidx);
       geometry.setDrawRange(0, nidx);
-      for (const a of [positions, normals, indices]) a.needsUpdate = true;
+      for (const a of [positions, normals, layers, indices])
+        a.needsUpdate = true;
       geometry.boundingSphere = new T.Sphere(
         lerp(low, high, 0.5),
         low.distanceTo(high) * 0.5,

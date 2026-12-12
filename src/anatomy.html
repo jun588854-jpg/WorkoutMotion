@@ -173,10 +173,8 @@
     <header>
       <b>WORKOUT MOTION　 /　 肌肉观察室</b>
       <nav>
-        <a href="gym.html">器材馆</a><a href="index.html">模型库</a>　<a
-          href="bench.html"
-          >卧推工作台</a
-        >
+        <a href="compare.html">肌肉透视</a><a href="gym.html">器材馆</a
+        ><a href="index.html">模型库</a>　<a href="bench.html">卧推工作台</a>
       </nav>
     </header>
     <article>
@@ -203,6 +201,7 @@
             "
           >
             <option value="sculpted">封面男生 · v10</option>
+            <option value="kinetic">肌肉透视 · v11</option>
             <option value="rounded">封面男生 · v9</option>
             <option value="continuous">封面男生 · v8</option>
             <option value="figure">封面男生 · v7</option>
@@ -435,10 +434,16 @@
         angle = (+$("angle").value * Math.PI) / 180,
         equipmentVisible = $("gear").checked;
       $("character").disabled = motion === "press";
+      const xray = $("character").value === "kinetic" && motion !== "press";
+      const label = xray ? "肌肉透视" : "肌纤维";
+      if ($("style").firstChild.textContent !== label)
+        $("style").firstChild.textContent = label;
+      if (style === "fiber")
+        $("tag").textContent = presets[motion][0] + "　 /　 " + label;
       const common = {
         character: $("character").value,
         angle,
-        style,
+        style: xray && style === "fiber" ? "xray" : style,
         equipmentVisible,
         focus: near ? 1 : 0,
       };
@@ -459,13 +464,16 @@
           highlight: target,
           phase,
           scale: near ? (motion === "thrust" ? 444 : 452) : 207,
-          tilt: near
-            ? target === "hamstrings"
-              ? -0.22
-              : target === "inner"
-                ? -0.08
-                : 0.16
-            : 0.085,
+          tilt:
+            xray && motion === "thrust"
+              ? -0.1
+              : near
+                ? target === "hamstrings"
+                  ? -0.22
+                  : target === "inner"
+                    ? -0.08
+                    : 0.16
+                : 0.085,
         });
       }
       ctx.drawImage(film, 0, 420, 1080, 1080, 0, 0, 1080, 1080);

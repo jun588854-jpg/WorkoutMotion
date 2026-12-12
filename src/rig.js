@@ -149,7 +149,11 @@ function body(h, u, leg, t, armPose = null, seated = null) {
         .normalize()
         .multiplyScalar(Math.sqrt(1.03 ** 2 - v.lengthSq() / 4)),
     );
+    const start = j;
     bench();
+    // Keep the pad edge below the shoulder blades throughout the thrust.
+    if (kineticMale)
+      for (let i = start; i < j; i++) pool[i].position.x -= 0.299;
   }
   if (seated) ({ A, K, H, D } = seated);
   let axis = D.clone().sub(H).normalize(),
@@ -478,7 +482,7 @@ function view(
   let [gx, gy] = proj(H);
   c.save();
   c.globalCompositeOperation = "lighter";
-  if (muscleStyle !== "off" && leg < 2) {
+  if (muscleStyle !== "off" && muscleStyle !== "xray" && leg < 2) {
     if (classicMale)
       halo(
         gx - (h ? 0 : 0.18) * scale * cos(angle),

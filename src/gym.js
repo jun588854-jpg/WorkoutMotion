@@ -590,7 +590,8 @@ function gym(
     tilt = 0.17,
     perform = true,
     character = "sport",
-    style = "fiber",
+    style = character === "kinetic" ? "xray" : "fiber",
+    opacityUnderSkin = 1,
     zoom = 1,
     x = 540,
     y = 960,
@@ -611,6 +612,7 @@ function gym(
   j = 0;
   time = p * 3;
   selectMale(demo ? character : "sport");
+  xrayOpacity = cl(opacityUnderSkin);
   muscleStyle = style;
   window.audit = [];
   const hands = [];
@@ -693,7 +695,7 @@ function gym(
             .lerp(elbow, f)
             .addScaledVector(forward, off)
             .add(V(0, 0, s * 0.042));
-        if (classicMale) band = { normal: forward, flex: u };
+        if (classicMale) band = { normal: forward, flex: u, extensor: press };
         else
           muscleBelly(
             "gym" + s,
@@ -713,7 +715,7 @@ function gym(
             .clone()
             .lerp(elbow, f)
             .add(V(0.088, 0, 0.049 * s));
-        if (classicMale) band = { normal: V(1, 0, 0), flex: pull };
+        if (classicMale) band = { normal: V(1, 0, 0), flex: pull, rowPhase: p };
         else
           muscleBelly(
             "row" + s,

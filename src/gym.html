@@ -326,7 +326,9 @@
     <header>
       <strong>WORKOUT MOTION　 /　 器材馆</strong>
       <nav>
-        <a href="index.html">模型库</a>　<a href="anatomy.html">肌肉观察室</a
+        <a href="compare.html">肌肉透视</a>　<a href="index.html">模型库</a>　<a
+          href="anatomy.html"
+          >肌肉观察室</a
         >　<a href="bench.html">卧推工作台</a>
       </nav>
     </header>
@@ -400,6 +402,7 @@
             "
           >
             <option value="sculpted">封面男生 · v10</option>
+            <option value="kinetic">肌肉透视 · v11</option>
             <option value="rounded">封面男生 · v9</option>
             <option value="continuous">封面男生 · v8</option>
             <option value="figure">封面男生 · v7</option>
@@ -503,7 +506,11 @@
         tilt: Math.tan((+$("tilt").value * Math.PI) / 180),
         zoom: +$("zoom").value / 100,
         character: $("character").value,
-        style: $("glow").checked ? "fiber" : "off",
+        style: $("glow").checked
+          ? $("character").value === "kinetic"
+            ? "xray"
+            : "fiber"
+          : "off",
         shadow: !alpha,
       };
       wm.clear();

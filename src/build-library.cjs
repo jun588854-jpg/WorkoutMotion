@@ -8,6 +8,8 @@ const parts = [
   "pelvis",
   "equipment",
   "figure",
+  "kinetic",
+  "muscle-volume",
   "continuous-body",
   "effects",
   "gym",
@@ -53,3 +55,4 @@ fs.writeFileSync(
 fs.copyFileSync("src/bench/index.html", "out/library/bench.html");
 
 fs.copyFileSync("src/anatomy.html", "out/library/anatomy.html");
+fs.copyFileSync("src/compare.html", "out/library/compare.html");
