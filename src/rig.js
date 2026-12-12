@@ -203,6 +203,12 @@ function body(h, u, leg, t, armPose = null, seated = null) {
     : D.clone().add(
         V(figureMale ? -0.115 : -0.178, figureMale ? 0.128 : 0.095, 0),
       );
+  if (sculptedMale && !h && !armPose) {
+    // Keep the shaft on the upper back as the trunk tilts forward.
+    B.copy(D)
+      .addScaledVector(axis, 0.079)
+      .addScaledVector(V(-axis.y, axis.x, 0), 0.208);
+  }
   if (h && !hideEquipment)
     seg(V(B.x, B.y, -0.53), V(B.x, B.y, 0.53), 0.083, 0.083, 2, cyl, 0);
   for (let s of [-1, 1]) {

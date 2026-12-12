@@ -50,6 +50,11 @@ function createContinuousBody() {
     float radial=length(vec2(b+.125,(u+.012)*1.06));
     phase=(radial+.15*(side-.22))*133.;
     mask=smoothstep(.12,.30,radial)*(1.-smoothstep(.20,.33,abs(u+.012)))*smoothstep(-.04,.15,b+.31*(side-.16))*smoothstep(.018,.105,side)*(1.-smoothstep(.38,.51,b));
+    if(roundedHip>1.5){
+      // Curve around the outer hip without a vertical stripe on the sacrum.
+      phase=(radial+.078*(side-.22)+.49*(side-.22)*(side-.22))*126.;
+      mask*=smoothstep(.018,.112,side)*(1.-smoothstep(.11,.31,u));
+    }
   }
   if(zone>1.)mask=0.;
   vec3 axis=normalize(knee-hip),foot=p-vec3(hip.xy,.21);float along=dot(foot,axis);
@@ -76,6 +81,57 @@ function createContinuousBody() {
   for (let axis = 0; axis < 3; axis++)
     for (let j = 0; j < 8; j++) if (!(j & (1 << axis))) edges.push([axis, j]);
   const sample = (p, r, w = r) => ({ p, r, w });
+  // Average only along the four borders of each surface-net quad. Its
+  // triangulation diagonal would otherwise pull the silhouette to one side.
+  // Points facing one another across a fold never share a border.
+  let sums;
+  function softenSurface(count, nidx) {
+    if (!sums) sums = new Float32Array(cap * 7);
+    const p = positions.array,
+      n = normals.array,
+      idx = indices.array;
+    function accumulate(i, j) {
+      const dest = i * 7,
+        src = j * 3;
+      sums[dest] += p[src];
+      sums[dest + 1] += p[src + 1];
+      sums[dest + 2] += p[src + 2];
+      sums[dest + 3] += n[src];
+      sums[dest + 4] += n[src + 1];
+      sums[dest + 5] += n[src + 2];
+      sums[dest + 6]++;
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      sums.fill(0, 0, count * 7);
+      for (let i = 0; i < nidx; i += 6) {
+        // Each edge occurs once in each direction on the closed surface.
+        accumulate(idx[i], idx[i + 1]);
+        accumulate(idx[i + 1], idx[i + 2]);
+        accumulate(idx[i + 2], idx[i + 5]);
+        accumulate(idx[i + 5], idx[i]);
+      }
+      for (let i = 0; i < count; i++) {
+        const offset = i * 7,
+          v = i * 3,
+          degree = sums[offset + 6];
+        if (!degree) continue;
+        for (let axis = 0; axis < 3; axis++) {
+          p[v + axis] = mix(p[v + axis], sums[offset + axis] / degree, 0.34);
+          n[v + axis] = mix(
+            n[v + axis],
+            sums[offset + 3 + axis] / degree,
+            0.62,
+          );
+        }
+        const length = Math.sqrt(n[v] ** 2 + n[v + 1] ** 2 + n[v + 2] ** 2);
+        if (length > 1e-6) {
+          n[v] /= length;
+          n[v + 1] /= length;
+          n[v + 2] /= length;
+        }
+      }
+    }
+  }
   function smoothMin(a, b, k) {
     const d = Math.max(k - Math.abs(a - b), 0);
     return Math.min(a, b) - (d * d) / (4 * k);
@@ -83,6 +139,7 @@ function createContinuousBody() {
   function shape({ H, D, K, A, b, k, a, d, el, hand, head }, zone, band) {
     const key =
       String(roundedMale) +
+      String(sculptedMale) +
       [H, D, b, k, a, d, el, hand, head]
         .map((p) => p.toArray().join(","))
         .join("/");
@@ -94,7 +151,7 @@ function createContinuousBody() {
     bisector.z = 0;
     bisector.normalize();
     const rear = V(-bisector.y, bisector.x, 0);
-    uniforms.roundedHip.value = roundedMale ? 1 : 0;
+    uniforms.roundedHip.value = sculptedMale ? 2 : roundedMale ? 1 : 0;
     uniforms.hip.value.copy(H);
     uniforms.up.value.copy(bisector);
     uniforms.back.value.copy(rear);
@@ -138,6 +195,28 @@ function createContinuousBody() {
         sample(lower(0.77), 0.081, 0.086),
         sample(hand, 0.069, 0.078),
       ];
+      if (sculptedMale) {
+        // Separate the shoulder cap and biceps with a shallow taper.
+        const humerus = el.clone().sub(d).normalize();
+        const curl = cl(
+          (1 - humerus.dot(hand.clone().sub(el).normalize())) / 2,
+        );
+        const bulge = V(-humerus.y, humerus.x, 0).normalize();
+        arm.splice(
+          1,
+          5,
+          sample(lerp(D, d, 0.61).addScaledVector(spine, 0.028), 0.162, 0.167),
+          sample(upper(0.04), 0.199, 0.19),
+          sample(upper(0.178), 0.188, 0.174),
+          sample(upper(0.325), 0.149, 0.142),
+          sample(
+            upper(0.51).addScaledVector(bulge, 0.011 * curl),
+            0.152 + 0.017 * curl,
+            0.143,
+          ),
+          sample(upper(0.79), 0.121, 0.119),
+        );
+      }
       // The glute is the rear of the load-bearing leg, continuous with the
       // lumbar slope above and hamstrings below, rather than a separate solid.
       const leg = [
@@ -314,14 +393,28 @@ function createContinuousBody() {
                 (X - joint.x) * axis.x +
                 (Y - joint.y) * axis.y +
                 (Z - joint.z) * axis.z;
-              const t = cl((dist - attach) / transition),
+              // When the trunk folds over the legs, projection on the femur
+              // alone also selects the lumbar surface. Limit separation to
+              // the thigh side of the bisector through the hip.
+              let progress = dist;
+              if (sculptedMale && joint === b) {
+                const height = (X - H.x) * bisector.x + (Y - H.y) * bisector.y;
+                progress = Math.min(dist, attach + 0.164 - 1.5 * height);
+              }
+              const t = cl((progress - attach) / transition),
                 release = t * t * (3 - 2 * t);
               // Outside the anatomical attachment, preserve an air gap on
               // the bisector of two touching surfaces, even at maximum flexion.
+              if (sculptedMale && mirror === "leg" && z - mid < 3) {
+                // Only trim the leg. A midline cut through the combined field
+                // would score the abdomen when the knees approach the chest.
+                s = Math.max(s, mix(-0.22, 0.026 - Z, release));
+                result = smoothMin(prev, s, blend);
+              }
               const gap = 0.038 - 0.48 * Math.abs(prev - s);
               const free = Math.max(Math.min(prev, s), gap);
               result = mix(result, free, release);
-              if (mirror === "leg" && z - mid < 3)
+              if (!sculptedMale && mirror === "leg" && z - mid < 3)
                 result = Math.max(result, mix(-0.22, 0.024 - Z, release));
             }
             field[q] = result;
@@ -464,6 +557,7 @@ function createContinuousBody() {
           }
       if (count >= cap || nidx > indices.count)
         throw Error("Body surface capacity");
+      if (sculptedMale) softenSurface(count, nidx);
       geometry.setDrawRange(0, nidx);
       for (const a of [positions, normals, indices]) a.needsUpdate = true;
       geometry.boundingSphere = new T.Sphere(

@@ -119,13 +119,15 @@ function wrapBand(a, b, start, end, r, k) {
   seg(a.clone().lerp(b, start), a.clone().lerp(b, end), r, r, k, cyl, 0);
 }
 
-let roundedMale = false,
+let sculptedMale = false,
+  roundedMale = false,
   smoothMale = false,
   figureMale = false,
   classicMale = false,
   athleticMale = false;
 function selectMale(character) {
-  roundedMale = character === "rounded";
+  sculptedMale = character === "sculpted";
+  roundedMale = sculptedMale || character === "rounded";
   smoothMale = roundedMale || character === "continuous";
   figureMale = smoothMale || character === "figure";
   athleticMale = figureMale || character === "athletic";

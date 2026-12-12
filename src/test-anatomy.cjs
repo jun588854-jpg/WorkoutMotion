@@ -76,10 +76,17 @@ const fs = require("node:fs"),
           }
         }
       }
-      for (const phase of [0, 0.55, 0.98]) {
+      for (const [motion, phase] of [
+        ["squat", 0],
+        ["squat", 0.55],
+        ["squat", 0.98],
+        ["thrust", 0],
+        ["thrust", 0.5],
+        ["thrust", 1],
+      ]) {
         wm.actor({
-          character: "rounded",
-          motion: "squat",
+          character: "sculpted",
+          motion,
           phase,
           style: "off",
         });
@@ -109,50 +116,69 @@ const fs = require("node:fs"),
           parent.size < 1000 ||
           new Set([...parent.keys()].map(root)).size !== 1
         )
-          throw Error("Disconnected torso or limbs at " + phase);
+          throw Error(
+            "Disconnected torso or limbs in " + motion + " at " + phase,
+          );
       }
-      // At the bottom of a squat, each ray starts and ends inside a different
+      // During deep flexion, each ray starts and ends inside a different
       // body part. It must exit the first surface before entering the next.
-      wm.actor({
-        character: "rounded",
-        motion: "squat",
-        phase: 1,
-        style: "off",
-      });
-      const body = wm
-        .snapshot()
-        .children.find((m) => m.geometry.userData.continuousBody);
-      body.material.side = THREE.DoubleSide;
-      body.updateMatrixWorld();
-      function checkGap(label, start, end) {
-        const delta = end.clone().sub(start);
-        const ray = new THREE.Raycaster(
-          start,
-          delta.clone().normalize(),
-          0,
-          delta.length(),
+      function checkSquat(character, phase) {
+        wm.actor({ character, motion: "squat", phase, style: "off" });
+        const meshes = wm.snapshot().children;
+        const body = meshes.find((m) => m.geometry.userData.continuousBody);
+        body.material.side = THREE.DoubleSide;
+        body.updateMatrixWorld();
+        function checkGap(label, start, end) {
+          const delta = end.clone().sub(start);
+          const ray = new THREE.Raycaster(
+            start,
+            delta.clone().normalize(),
+            0,
+            delta.length(),
+          );
+          const hits = ray.intersectObject(body, false);
+          if (hits.length < 2 || hits.at(-1).distance - hits[0].distance < 0.02)
+            throw Error(
+              "Fused surfaces in " + character + " at " + phase + ": " + label,
+            );
+        }
+        const { hip, knee, shoulder, elbow } = body.material.uniforms;
+        const chest = shoulder.value.clone().setZ(0);
+        const side = Math.sign(knee.value.z);
+        const thigh = hip.value
+          .clone()
+          .setZ(side * 0.208)
+          .lerp(knee.value, 0.49);
+        const ankle = new THREE.Vector3(0, 0.21665, side * 0.255);
+        const shaft = meshes.find(
+          (m) => m.geometry.type === "CylinderGeometry" && m.scale.y > 3,
         );
-        const hits = ray.intersectObject(body, false);
-        if (hits.length < 2 || hits.at(-1).distance - hits[0].distance < 0.02)
-          throw Error("Fused surfaces during squat: " + label);
+        const grip = shaft.position.clone().setZ(side * 0.85);
+        const arm = shoulder.value.clone().lerp(elbow.value, 0.58);
+        checkGap(
+          "abdomen and thigh",
+          hip.value.clone().lerp(chest, 0.43),
+          thigh,
+        );
+        checkGap("inner thighs", thigh, thigh.clone().setZ(-thigh.z));
+        checkGap("thigh and calf", thigh, knee.value.clone().lerp(ankle, 0.52));
+        checkGap("arm and chest", arm, chest.clone().lerp(hip.value, 0.35));
+        checkGap("arm and forearm", arm, elbow.value.clone().lerp(grip, 0.6));
+        if (character === "sculpted") {
+          const up = chest.clone().sub(hip.value).normalize();
+          const forward = new THREE.Vector3(up.y, -up.x, 0);
+          // The split between the thighs should never cut into the lower abdomen.
+          for (const t of [0.28, 0.32, 0.36]) {
+            const center = hip.value.clone().lerp(chest, t);
+            const ray = new THREE.Raycaster(center, forward, 0, 0.35);
+            const hit = ray.intersectObject(body, false)[0];
+            if (!hit || hit.distance < 0.18)
+              throw Error("Abdominal crease at squat phase " + phase);
+          }
+        }
       }
-      const { hip, knee, shoulder, elbow } = body.material.uniforms;
-      const chest = shoulder.value.clone().setZ(0);
-      const side = Math.sign(knee.value.z);
-      const thigh = hip.value
-        .clone()
-        .setZ(side * 0.208)
-        .lerp(knee.value, 0.49);
-      const ankle = new THREE.Vector3(0, 0.21665, side * 0.255);
-      const grip = chest
-        .clone()
-        .add(new THREE.Vector3(-0.115, 0.128, side * 0.85));
-      const arm = shoulder.value.clone().lerp(elbow.value, 0.58);
-      checkGap("abdomen and thigh", hip.value.clone().lerp(chest, 0.43), thigh);
-      checkGap("inner thighs", thigh, thigh.clone().setZ(-thigh.z));
-      checkGap("thigh and calf", thigh, knee.value.clone().lerp(ankle, 0.52));
-      checkGap("arm and chest", arm, chest.clone().lerp(hip.value, 0.35));
-      checkGap("arm and forearm", arm, elbow.value.clone().lerp(grip, 0.6));
+      checkSquat("rounded", 1);
+      for (const phase of [0.8, 0.9, 0.96, 1]) checkSquat("sculpted", phase);
       const athletic = silhouette("athletic", "fiber");
       if (
         athletic !== silhouette("athletic", "off") ||
@@ -165,11 +191,11 @@ const fs = require("node:fs"),
       const sport = silhouette("sport", "fiber");
       if (classic === sport || sport !== silhouette(undefined, "fiber"))
         throw Error("Character preset regression");
-      if ($("character").value !== "rounded") throw Error("Default character");
+      if ($("character").value !== "sculpted") throw Error("Default character");
       $("character").value = "sport";
       $("character").dispatchEvent(new Event("input"));
       paint();
-      $("character").value = "rounded";
+      $("character").value = "sculpted";
       $("character").dispatchEvent(new Event("input"));
       if (!dirty) throw Error("Paused character switch");
 
