@@ -30,6 +30,149 @@ const fs = require("node:fs"),
     const result = await page.evaluate(() => {
       play(false);
       const values = [];
+      const silhouette = (character, style) => {
+        wm.clear();
+        wm.actor({
+          character,
+          style,
+          phase: 0.96,
+          angle: 0.615,
+          highlight: "both",
+        });
+        return wm
+          .snapshot()
+          .children.map((m) =>
+            [
+              m.geometry.attributes.position.count,
+              ...m.position.toArray(),
+              ...m.scale.toArray(),
+            ].join(","),
+          )
+          .join("/");
+      };
+      // The elbow and knee keep a single finite, outward-facing skin at both ends of travel.
+      for (const motion of ["squat", "thrust", "stand"]) {
+        for (const phase of [0, 0.5, 1]) {
+          wm.actor({ character: "figure", motion, phase });
+          const limbs = wm
+            .snapshot()
+            .children.filter((o) => o.geometry.hasAttribute("progress"));
+          if (limbs.length !== 4)
+            throw Error("Expected four articulated limbs");
+          for (const { geometry: g } of limbs) {
+            const n = g.attributes.normal.array,
+              p = g.attributes.position.array;
+            if (!n.every(Number.isFinite) || !p.every(Number.isFinite))
+              throw Error("Non-finite limb geometry");
+          }
+          for (const [upper, fore, sole, grip, support] of window.audit) {
+            if (
+              Math.abs(upper - 0.755) > 1e-4 ||
+              Math.abs(fore - 0.715) > 1e-4 ||
+              Math.max(Math.abs(sole), Math.abs(grip), Math.abs(support)) >
+                0.001
+            )
+              throw Error("v7 contact or arm lengths");
+          }
+        }
+      }
+      for (const phase of [0, 0.55, 0.98]) {
+        wm.actor({
+          character: "rounded",
+          motion: "squat",
+          phase,
+          style: "off",
+        });
+        const surfaces = wm
+          .snapshot()
+          .children.filter((m) => m.geometry.userData.continuousBody);
+        if (surfaces.length !== 1) throw Error("Missing continuous body");
+        const g = surfaces[0].geometry,
+          parent = new Map();
+        function root(i) {
+          while (parent.get(i) !== i) {
+            parent.set(i, parent.get(parent.get(i)));
+            i = parent.get(i);
+          }
+          return i;
+        }
+        const idx = g.index.array;
+        for (let i = 0; i < g.drawRange.count; i += 3) {
+          const a = idx[i],
+            b = idx[i + 1],
+            c = idx[i + 2];
+          for (const v of [a, b, c]) if (!parent.has(v)) parent.set(v, v);
+          parent.set(root(b), root(a));
+          parent.set(root(c), root(a));
+        }
+        if (
+          parent.size < 1000 ||
+          new Set([...parent.keys()].map(root)).size !== 1
+        )
+          throw Error("Disconnected torso or limbs at " + phase);
+      }
+      // At the bottom of a squat, each ray starts and ends inside a different
+      // body part. It must exit the first surface before entering the next.
+      wm.actor({
+        character: "rounded",
+        motion: "squat",
+        phase: 1,
+        style: "off",
+      });
+      const body = wm
+        .snapshot()
+        .children.find((m) => m.geometry.userData.continuousBody);
+      body.material.side = THREE.DoubleSide;
+      body.updateMatrixWorld();
+      function checkGap(label, start, end) {
+        const delta = end.clone().sub(start);
+        const ray = new THREE.Raycaster(
+          start,
+          delta.clone().normalize(),
+          0,
+          delta.length(),
+        );
+        const hits = ray.intersectObject(body, false);
+        if (hits.length < 2 || hits.at(-1).distance - hits[0].distance < 0.02)
+          throw Error("Fused surfaces during squat: " + label);
+      }
+      const { hip, knee, shoulder, elbow } = body.material.uniforms;
+      const chest = shoulder.value.clone().setZ(0);
+      const side = Math.sign(knee.value.z);
+      const thigh = hip.value
+        .clone()
+        .setZ(side * 0.208)
+        .lerp(knee.value, 0.49);
+      const ankle = new THREE.Vector3(0, 0.21665, side * 0.255);
+      const grip = chest
+        .clone()
+        .add(new THREE.Vector3(-0.115, 0.128, side * 0.85));
+      const arm = shoulder.value.clone().lerp(elbow.value, 0.58);
+      checkGap("abdomen and thigh", hip.value.clone().lerp(chest, 0.43), thigh);
+      checkGap("inner thighs", thigh, thigh.clone().setZ(-thigh.z));
+      checkGap("thigh and calf", thigh, knee.value.clone().lerp(ankle, 0.52));
+      checkGap("arm and chest", arm, chest.clone().lerp(hip.value, 0.35));
+      checkGap("arm and forearm", arm, elbow.value.clone().lerp(grip, 0.6));
+      const athletic = silhouette("athletic", "fiber");
+      if (
+        athletic !== silhouette("athletic", "off") ||
+        athletic === silhouette("classic", "fiber")
+      )
+        throw Error("v6 character");
+      const classic = silhouette("classic", "fiber");
+      if (classic !== silhouette("classic", "off"))
+        throw Error("Highlight changed silhouette");
+      const sport = silhouette("sport", "fiber");
+      if (classic === sport || sport !== silhouette(undefined, "fiber"))
+        throw Error("Character preset regression");
+      if ($("character").value !== "rounded") throw Error("Default character");
+      $("character").value = "sport";
+      $("character").dispatchEvent(new Event("input"));
+      paint();
+      $("character").value = "rounded";
+      $("character").dispatchEvent(new Event("input"));
+      if (!dirty) throw Error("Paused character switch");
+
       // A frozen shot should not change when the next pose rebuilds the hip mesh.
       let frozen, first;
       for (const [motion, highlight] of [

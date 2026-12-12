@@ -173,7 +173,10 @@
     <header>
       <b>WORKOUT MOTION　 /　 肌肉观察室</b>
       <nav>
-        <a href="index.html">模型库</a>　<a href="bench.html">卧推工作台</a>
+        <a href="gym.html">器材馆</a><a href="index.html">模型库</a>　<a
+          href="bench.html"
+          >卧推工作台</a
+        >
       </nav>
     </header>
     <article>
@@ -187,6 +190,26 @@
       </section>
       <aside>
         <nav id="motion"></nav>
+        <label
+          >男性角色
+          <select
+            id="character"
+            style="
+              background: #1e2026;
+              color: #ffe0a4;
+              padding: 6px;
+              border: 1px solid #515359;
+              border-radius: 6px;
+            "
+          >
+            <option value="rounded">封面男生 · v9</option>
+            <option value="continuous">封面男生 · v8</option>
+            <option value="figure">封面男生 · v7</option>
+            <option value="athletic">经典男生 · v6</option>
+            <option value="classic">经典 · v5</option>
+            <option value="sport">运动 · v4</option>
+          </select></label
+        >
         <h3>观察肌群</h3>
         <nav id="groups"></nav>
         <p id="note"></p>
@@ -387,7 +410,8 @@
       tick = +$("progress").value / 1000;
       dirty = true;
     };
-    for (const id of ["angle", "gear"]) $(id).oninput = () => (dirty = true);
+    for (const id of ["angle", "gear", "character"])
+      $(id).oninput = () => (dirty = true);
     let drag = null;
     screenCanvas.onpointerdown = (e) => {
       drag = [e.clientX, +$("angle").value];
@@ -409,7 +433,14 @@
       const phase = 0.5 - 0.49 * Math.cos(2 * Math.PI * tick),
         angle = (+$("angle").value * Math.PI) / 180,
         equipmentVisible = $("gear").checked;
-      const common = { angle, style, equipmentVisible, focus: near ? 1 : 0 };
+      $("character").disabled = motion === "press";
+      const common = {
+        character: $("character").value,
+        angle,
+        style,
+        equipmentVisible,
+        focus: near ? 1 : 0,
+      };
       if (motion === "press")
         studio.pose({
           ...common,

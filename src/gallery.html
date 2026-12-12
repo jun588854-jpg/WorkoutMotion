@@ -95,15 +95,49 @@
     <section>
       <small>WORKOUT MOTION　/　01</small>
       <h1>模型与动效库</h1>
-      <a href="anatomy.html" style="color:#ffd163;display:block;margin-bottom:12px">肌肉观察室 · 分区 / 慢放 / 近景 →</a>
-      <a href="bench.html" style="color:#ffd163;display:inline-block;margin-bottom:16px">打开女生卧推与产品动效 →</a>
+      <a
+        href="gym.html"
+        style="color: #ffd163; display: block; margin-bottom: 12px"
+        >器材馆 · 21 件器材和动作示范 →</a
+      >
+      <a
+        href="anatomy.html"
+        style="color: #ffd163; display: block; margin-bottom: 12px"
+        >肌肉观察室 · 分区 / 慢放 / 近景 →</a
+      >
+      <a
+        href="bench.html"
+        style="color: #ffd163; display: inline-block; margin-bottom: 16px"
+        >打开女生卧推与产品动效 →</a
+      >
       <div id="items"></div>
+      <label
+        >男性角色
+        <select
+          id="character"
+          style="
+            background: #1e2026;
+            color: #ffe0a4;
+            padding: 6px;
+            border: 1px solid #515359;
+            border-radius: 6px;
+          "
+        >
+          <option value="rounded">封面男生 · v9</option>
+          <option value="continuous">封面男生 · v8</option>
+          <option value="figure">封面男生 · v7</option>
+          <option value="athletic">经典男生 · v6</option>
+          <option value="classic">经典 · v5</option>
+          <option value="sport">运动 · v4</option>
+        </select></label
+      >
       <label
         >高亮肌群<select id="muscle">
           <option value="glutes">臀肌</option>
           <option value="both">臀肌与大腿前侧</option>
           <option value="quads">股四头肌</option>
-          <option value="hamstrings">大腿后侧</option><option value="inner">内收肌群</option>
+          <option value="hamstrings">大腿后侧</option>
+          <option value="inner">内收肌群</option>
         </select></label
       >
       <label
@@ -123,7 +157,7 @@
         >动作进度<input id="pose" type="range" min="0" max="100" value="85"
       /></label>
       <p>
-        拖动进度可定格。导出时去掉背景，保留选中的动效和模型自带的地面光影。
+        自然站姿下点播放可旋转，拖动角度可定格。导出时去掉背景，保留选中的动效和模型自带的地面光影。
       </p>
       <button id="toggle">暂停</button><button id="save">导出透明 PNG</button>
       <pre id="code"></pre>
@@ -136,6 +170,7 @@
       canvas = $("model"),
       wm = createWorkoutMotion(THREE, canvas);
     const names = {
+      stand: "自然站姿",
       squat: "深蹲",
       thrust: "臀推",
       barbell: "杠铃",
@@ -143,18 +178,23 @@
       bench: "训练凳",
     };
     let kind = "squat",
-      running = true,
+      running = false,
       t = 0,
       last = 0;
+    let spin = 90;
     function select(k) {
       kind = k;
+      if (k === "squat" || k === "thrust") play(true);
       $("angle").value = {
-        squat: 52,
-        thrust: 20,
+        stand: 90,
+        squat: 37,
+        thrust: 13,
         bench: 35,
         plate: 27,
         barbell: 64,
       }[k];
+      spin = +$("angle").value;
+      $("character").disabled = !["stand", "squat", "thrust"].includes(kind);
       $("muscle").disabled = kind !== "squat";
       $("pose").disabled = !["squat", "thrust"].includes(kind);
       for (const el of $("items").children)
@@ -167,12 +207,19 @@
       b.onclick = () => select(k);
       $("items").append(b);
     }
-    select(kind);
+    select("stand");
     function play(v) {
       running = v;
       $("toggle").textContent = v ? "暂停" : "播放";
     }
+    play(false);
     $("toggle").onclick = () => play(!running);
+    $("angle").oninput = () => {
+      if (kind === "stand") {
+        spin = +$("angle").value;
+        play(false);
+      }
+    };
     $("pose").oninput = () => play(false);
     function paint(transparent = false) {
       wm.clear();
@@ -181,14 +228,17 @@
         fx = $("effect").value,
         phase = +$("pose").value / 100;
       const options = { angle: +angle.toFixed(3) };
-      const actor = ["squat", "thrust"].includes(kind);
+      const actor = ["stand", "squat", "thrust"].includes(kind);
       if (actor) {
         Object.assign(options, {
           motion: kind,
+          character: $("character").value,
           phase,
           seconds: +t.toFixed(2),
           highlight: kind === "squat" ? $("muscle").value : "glutes",
         });
+        if (kind === "stand")
+          Object.assign(options, { tilt: 0, scale: 257, y: 1020 });
         wm.actor(options);
       } else {
         options.scale = { bench: 395, plate: 1000, barbell: 251 }[kind];
@@ -224,7 +274,12 @@
     };
     function loop(ms) {
       if (running) {
-        t += Math.min(0.1, (ms - last) / 1000);
+        const dt = Math.min(0.1, (ms - last) / 1000);
+        t += dt;
+        if (kind === "stand") {
+          spin = ((spin + dt * 30 + 180) % 360) - 180;
+          $("angle").value = Math.round(spin);
+        }
         $("pose").value = 50 + 48 * Math.cos(t * 2.5);
       }
       last = ms;

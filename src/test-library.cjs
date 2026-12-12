@@ -24,7 +24,7 @@ const fs = require("fs"),
     const result = await page.evaluate(() => {
       play(false);
       const output = document.createElement("canvas");
-      output.width = 1000;
+      output.width = 200 * Object.keys(names).length;
       output.height = 355;
       return Object.keys(names).map((k, i) => {
         select(k);
@@ -41,7 +41,10 @@ const fs = require("fs"),
         return {
           k,
           meshes: group.children.length,
-          jpg: i === 4 ? output.toDataURL("image/jpeg", 0.94) : undefined,
+          jpg:
+            i === Object.keys(names).length - 1
+              ? output.toDataURL("image/jpeg", 0.94)
+              : undefined,
         };
       });
     });
@@ -49,7 +52,7 @@ const fs = require("fs"),
       "out/library/test.jpg",
       Buffer.from(result.pop().jpg.split(",")[1], "base64"),
     );
-    console.log("5 models x 6 modes OK");
+    console.log("6 models x 6 modes OK");
   } finally {
     await browser.close();
   }

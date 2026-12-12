@@ -74,7 +74,16 @@ function obj(g, p, x, y, z, k = 0) {
   }
   o.visible = true;
   o.geometry = g;
-  o.material = g === plate && k === 2 ? plateFinish : M[k];
+  o.material =
+    classicMale && k === 3
+      ? studioSteel
+      : classicMale && k === 0
+        ? figureMale
+          ? coverSkin
+          : charcoalSkin
+        : g === plate && k === 2 && !classicMale
+          ? plateFinish
+          : M[k];
   o.position.copy(p);
   o.scale.set(x, y, z);
   o.quaternion.identity();
@@ -99,21 +108,38 @@ function contourBone(g, a, b) {
   const v = b.clone().sub(a),
     o = obj(g, a, 1, v.length(), 1);
   o.quaternion.setFromUnitVectors(V(0, 1, 0), v.normalize());
+  return o;
 }
-function body(h, u, leg, t) {
+function body(h, u, leg, t, armPose = null, seated = null) {
   j = 0;
   M[1].uniforms.tick.value = t;
   let A = V(h ? 1.53 : 0, 0.21665, 0),
     K = V(sin(0.04 + 0.55 * u), 0.22 + cos(0.04 + 0.55 * u), 0),
-    H = K.clone().add(V(-sin(0.07 + 1.59 * u), cos(0.07 + 1.59 * u), 0)),
+    H = K.clone().add(
+      V(
+        -sin(0.07 + (figureMale ? 1.65 : 1.59) * u),
+        cos(0.07 + (figureMale ? 1.65 : 1.59) * u),
+        0,
+      ),
+    ),
     D = H.clone().add(
-      V(1.29 * sin(0.085 + 0.625 * u), 1.29 * cos(0.085 + 0.625 * u), 0),
+      V(
+        1.29 *
+          sin(0.085 + (roundedMale ? 0.526 : figureMale ? 0.607 : 0.625) * u),
+        1.29 *
+          cos(0.085 + (roundedMale ? 0.526 : figureMale ? 0.607 : 0.625) * u),
+        0,
+      ),
     );
   if (h) {
-    D = V(-0.82, 1.295, 0);
+    D = V(-0.82, figureMale ? 1.248 : 1.295, 0);
     H = V(
-      -0.82 + 1.32 * cos(0.05 + 0.51 * u),
-      1.29 - 1.32 * sin(0.05 + 0.51 * u),
+      -0.82 +
+        1.32 *
+          cos((figureMale ? 0.128 : 0.05) + (figureMale ? 0.447 : 0.51) * u),
+      1.29 -
+        1.32 *
+          sin((figureMale ? 0.128 : 0.05) + (figureMale ? 0.447 : 0.51) * u),
       0,
     );
     let v = A.clone().sub(H),
@@ -125,39 +151,168 @@ function body(h, u, leg, t) {
     );
     bench();
   }
+  if (seated) ({ A, K, H, D } = seated);
   let axis = D.clone().sub(H).normalize(),
-    head = D.clone().addScaledVector(axis, 0.51);
+    head = D.clone().addScaledVector(axis, athleticMale ? 0.592 : 0.51);
   if (h) {
     head.y = 1.61 + 0.07 * u;
-    head.x = -1.305;
+    head.x = figureMale ? -1.32 : -1.305;
+    if (figureMale) head.y += 0.018;
   }
-  const torso = obj(trunk, H, 1, H.distanceTo(D), 1);
-  torso.quaternion.setFromUnitVectors(V(0, 1, 0), axis);
-  obj(skull, head, 0.335, 0.396, 0.325).rotation.z = h ? 0.83 : 0.11;
-  seg(D, head, 0.14, 0.15);
-  pelvis(H, K, axis, leg, u, h);
+  if (figureMale && !h && !armPose) {
+    head.x -= 0.034 * u;
+    head.y -= 0.034 * u;
+  }
+  if (!smoothMale) {
+    const torso = obj(
+      figureMale
+        ? coverTrunk
+        : athleticMale
+          ? athleticBody.trunk
+          : classicMale
+            ? studioBody.trunk
+            : trunk,
+      H,
+      1,
+      H.distanceTo(D),
+      1,
+    );
+    torso.quaternion.setFromUnitVectors(V(0, 1, 0), axis);
+  }
+  obj(
+    figureMale ? figureHead : skull,
+    head,
+    athleticMale ? 0.312 : classicMale ? 0.323 : 0.335,
+    athleticMale ? 0.366 : classicMale ? 0.379 : 0.396,
+    athleticMale ? 0.307 : classicMale ? 0.318 : 0.325,
+  ).rotation.z = figureMale ? (h ? 1.13 : 0.15 + 0.035 * u) : h ? 0.83 : 0.11;
+  if (!smoothMale) seg(D, head, 0.14, 0.15);
+  if (figureMale) {
+    occluder(0, H.clone().lerp(D, 0.76), 0.288);
+    occluder(1, head, 0.275);
+  }
+  if (!smoothMale) pelvis(H, K, axis, leg, u, h || !!seated);
   let B = h
-    ? H.clone().add(V(0.018, 0.346, 0))
-    : D.clone().add(V(-0.178, 0.095, 0));
+    ? H.clone().add(
+        V(
+          figureMale ? -0.03 : classicMale ? -0.041 : 0.018,
+          figureMale ? 0.234 : classicMale ? 0.313 : 0.346,
+          0,
+        ),
+      )
+    : D.clone().add(
+        V(figureMale ? -0.115 : -0.178, figureMale ? 0.128 : 0.095, 0),
+      );
   if (h && !hideEquipment)
     seg(V(B.x, B.y, -0.53), V(B.x, B.y, 0.53), 0.083, 0.083, 2, cyl, 0);
   for (let s of [-1, 1]) {
     let off = (v, z) => v.clone().add(V(0, 0, s * z)),
-      a = off(A, h ? 0.32 : leg === 3 ? 0.52 : 0.255),
-      k = off(K, h ? 0.32 : leg === 3 ? 0.53 : 0.267),
-      b = off(H, leg === 3 ? 0.29 : 0.226),
-      d = off(D, 0.413);
-    contourBone(shinShape, a, k);
-    contourBone(thighShape, k, b);
-    ball(k, 0.148, 0.143, 0.143);
-    trainers(a, 0.271, s, graphite + 2);
-    wrapBand(a, k, 0.03, 0.184, 0.118, graphite);
-    wrapBand(a, k, 0.15, 0.169, 0.12, graphite + 1);
-    let hand = off(B, h ? 0.8 : 0.805),
+      a = off(A, seated ? 0.348 : h ? 0.32 : leg === 3 ? 0.52 : 0.255),
+      k = off(
+        K,
+        seated
+          ? 0.287
+          : h
+            ? 0.32
+            : leg === 3
+              ? 0.53
+              : roundedMale
+                ? 0.267 + 0.061 * u
+                : 0.267,
+      ),
+      b = off(H, leg === 3 ? 0.29 : hipSpan()),
+      d = off(D, shoulderSpan());
+    if (figureMale) {
+      const femur = k.clone().sub(b);
+      const front = V(-femur.y, femur.x, 0).normalize();
+      const normal =
+        leg === 3 ? V(0, 0, -s) : leg === 4 ? front.negate() : front;
+      if (!smoothMale)
+        drawLimb(
+          "leg",
+          s,
+          b,
+          k,
+          a,
+          leg >= 1 && leg <= 4 ? { normal, flex: 1 - u } : null,
+        );
+    } else {
+      contourBone(classicMale ? studioBody.shin : shinShape, a, k);
+      const thigh = contourBone(
+        athleticMale
+          ? athleticBody.thigh
+          : classicMale
+            ? studioBody.thigh
+            : thighShape,
+        k,
+        b,
+      );
+      if (classicMale && leg >= 1 && leg <= 4) {
+        const v = k.clone().sub(b),
+          front = V(-v.y, v.x, 0).normalize();
+        surfaceBand(
+          thigh,
+          "leg" + s,
+          leg === 3 ? V(0, 0, -s) : leg === 4 ? front.negate() : front,
+          1 - u,
+          leg === 3,
+        );
+      }
+      if (classicMale) ball(k, 0.159, 0.156, 0.154);
+      else ball(k, 0.148, 0.143, 0.143);
+    }
+    const shoeStart = j;
+    if (classicMale)
+      obj(
+        studioBody.foot,
+        V(a.x, 0, a.z),
+        figureMale ? 1.12 : 1,
+        1,
+        figureMale ? 1.055 : 1,
+      );
+    else trainers(a, 0.271, s, graphite + 2);
+    if (seated) {
+      // Shoes follow the footplate; rotate each shoe part about the ankle.
+      const rot = new T.Quaternion().setFromAxisAngle(
+        V(0, 0, 1),
+        seated.footAngle,
+      );
+      for (let n = shoeStart; n < j; n++) {
+        pool[n].position
+          .sub(V(a.x, 0.21665, a.z))
+          .applyQuaternion(rot)
+          .add(a);
+        pool[n].quaternion.premultiply(rot);
+      }
+    }
+    if (!classicMale) wrapBand(a, k, 0.03, 0.184, 0.118, graphite);
+    if (!classicMale) wrapBand(a, k, 0.15, 0.169, 0.12, graphite + 1);
+    let hand = off(
+        B,
+        figureMale
+          ? h
+            ? 0.79
+            : 0.85
+          : classicMale
+            ? h
+              ? 0.61
+              : 0.74
+            : h
+              ? 0.8
+              : 0.805,
+      ),
       v = hand.clone().sub(d),
       dist = v.length(),
       unit = v.normalize(),
-      bend = h ? V(0, -1, s * 0.56) : V(-0.62, -1, s * 0.06);
+      bend = classicMale
+        ? h
+          ? V(0, -1, s * 0.3)
+          : figureMale
+            ? V(-0.58, -0.94, s * 0.38)
+            : V(-1, -0.66, s * 0.045)
+        : h
+          ? V(0, -1, s * 0.56)
+          : V(-0.62, -1, s * 0.06);
     bend.addScaledVector(unit, -bend.dot(unit)).normalize();
     let l = 0.755,
       m = 0.715,
@@ -166,20 +321,59 @@ function body(h, u, leg, t) {
         .clone()
         .addScaledVector(unit, base)
         .addScaledVector(bend, Math.sqrt(Math.max(0, l * l - base * base)));
+    let band;
+    if (armPose) {
+      const pose = armPose(d, s);
+      band = pose.band;
+      el = pose.elbow;
+      hand = pose.hand;
+    }
+    if (figureMale) {
+      const i = s < 0 ? 2 : 5;
+      occluder(i, d.clone().lerp(el, 0.48), 0.151);
+      occluder(i + 1, b.clone().lerp(k, 0.36), 0.201);
+      occluder(i + 2, el.clone().lerp(hand, 0.49), 0.111);
+    }
     if (!window.audit) window.audit = [];
     window.audit.push([
       d.distanceTo(el),
       el.distanceTo(hand),
-      a.y - 0.112 - 0.65 * 0.161,
-      Math.abs(hand.x - B.x) + Math.abs(hand.y - B.y),
-      h ? D.y - 0.147 - 1.148 : 0,
+      seated ? 0 : a.y - 0.112 - 0.65 * 0.161,
+      armPose ? 0 : Math.abs(hand.x - B.x) + Math.abs(hand.y - B.y),
+      h ? D.y - 0.147 - (figureMale ? 1.101 : 1.148) : 0,
     ]);
-    seg(D.clone().lerp(H, 0.092), d, 0.167, 0.168, 0, geo, 0.91);
-    contourBone(upperArmShape, el, d);
-    contourBone(lowerArmShape, hand, el);
-    ball(el, 0.103, 0.106, 0.1);
-    wrapBand(hand, el, 0.129, 0.267, 0.103, graphite + 3);
-    wrapBand(hand, el, 0.222, 0.24, 0.105, graphite + 2);
+    if (!athleticMale)
+      seg(D.clone().lerp(H, 0.092), d, 0.167, 0.168, 0, geo, 0.91);
+    if (smoothMale) {
+      if (s === 1)
+        continuousBody({ H, D, K, A, b, k, a, d, el, hand, head }, leg, band);
+    } else if (figureMale) drawLimb("arm", s, d, el, hand, band);
+    else {
+      const upper = contourBone(
+        athleticMale
+          ? athleticBody.upper
+          : classicMale
+            ? studioBody.upper
+            : upperArmShape,
+        el,
+        d,
+      );
+      if (classicMale && band)
+        surfaceBand(upper, "arm" + s, band.normal, band.flex, true);
+      contourBone(classicMale ? studioBody.lower : lowerArmShape, hand, el);
+      if (classicMale) ball(el, 0.126, 0.126, 0.124);
+      else ball(el, 0.103, 0.106, 0.1);
+    }
+    if (!classicMale) wrapBand(hand, el, 0.129, 0.267, 0.103, graphite + 3);
+    if (!classicMale) wrapBand(hand, el, 0.222, 0.24, 0.105, graphite + 2);
+    if (figureMale && armPose && armPose === relaxedArms) {
+      restingHand(hand, s);
+      continue;
+    }
+    if (figureMale && !armPose) {
+      coverGrip(hand, s, h);
+      continue;
+    }
     const grip = (x, y, z) => hand.clone().add(V(x, y, z * s));
     ball(grip(-0.021, 0, 0), 0.093, 0.091, 0.111);
     for (let i = 0; i < 4; i++) {
@@ -188,7 +382,7 @@ function body(h, u, leg, t) {
       seg(grip(0.043, 0.068, z), grip(0.07, -0.023, z), 0.029, 0.024);
     }
     seg(grip(-0.054, -0.043, -0.08), grip(0.045, -0.055, -0.062), 0.039, 0.036);
-    lowerAnatomy(b, k, s, leg, u);
+    if (!classicMale) lowerAnatomy(b, k, s, leg, u);
   }
   if (!hideEquipment) {
     bar(B);
@@ -237,8 +431,9 @@ function view(
   focus = 0,
   tilt = 0.085,
   x = 540,
+  armPose = null,
 ) {
-  let { H, D, K, B } = body(h, u, leg, time),
+  let { H, D, K, B } = body(h, u, leg, time, armPose),
     center = V(h ? -0.12 : 0.02, h ? 1.06 : 1.93, 0);
   center.lerp(leg ? H.clone().lerp(K, 0.45) : H, focus);
   C.position.copy(center).add(V(sin(angle) * 14, tilt * 14, cos(angle) * 14));
@@ -254,21 +449,39 @@ function view(
   c.save();
   c.translate(x, floor);
   c.scale(1, 0.234);
-  halo(0, 0, scale * 2.87, "#806b5599");
+  halo(0, 0, scale * 2.87, classicMale ? "#907a695f" : "#806b5599");
   for (let l = 1; l <= 4; l++) {
-    c.strokeStyle = "#e5c8a421";
+    c.strokeStyle = classicMale ? "#e5c8a410" : "#e5c8a421";
     c.lineWidth = 2;
     c.beginPath();
     c.arc(0, 0, scale * (0.78 + l * 0.54), 0, 7);
     c.stroke();
   }
   halo(h ? scale * 1.6 : 0, 0, scale * 0.73, "#000000eb");
+  if (classicMale) {
+    for (const dx of h ? [1.65, -1.54, -0.9] : [0.055])
+      halo(
+        dx * scale * cos(angle),
+        (dx * scale * sin(angle) * tilt) / 0.234,
+        scale * 0.52,
+        "#000000ba",
+      );
+  }
   c.restore();
   c.drawImage(R.domElement, x - size / 2, y - size / 2, size, size);
   let [gx, gy] = proj(H);
   c.save();
   c.globalCompositeOperation = "lighter";
-  if (muscleStyle !== "off" && leg < 2) halo(gx, gy, scale * 0.56, "#ff801528");
+  if (muscleStyle !== "off" && leg < 2) {
+    if (classicMale)
+      halo(
+        gx - (h ? 0 : 0.18) * scale * cos(angle),
+        gy + (h ? 0.26 : 0.115) * scale,
+        scale * 0.46,
+        "#ff741b46",
+      );
+    else halo(gx, gy, scale * 0.56, "#ff801528");
+  }
   c.restore();
   return [H, K, D, B].map(proj);
 }

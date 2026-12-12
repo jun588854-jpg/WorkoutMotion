@@ -118,3 +118,53 @@ function trainers(ankle, size, s, accent) {
 function wrapBand(a, b, start, end, r, k) {
   seg(a.clone().lerp(b, start), a.clone().lerp(b, end), r, r, k, cyl, 0);
 }
+
+let roundedMale = false,
+  smoothMale = false,
+  figureMale = false,
+  classicMale = false,
+  athleticMale = false;
+function selectMale(character) {
+  roundedMale = character === "rounded";
+  smoothMale = roundedMale || character === "continuous";
+  figureMale = smoothMale || character === "figure";
+  athleticMale = figureMale || character === "athletic";
+  classicMale = athleticMale || character === "classic";
+}
+function shoulderSpan() {
+  return athleticMale ? 0.477 : 0.413;
+}
+function hipSpan() {
+  return athleticMale ? 0.208 : 0.226;
+}
+
+const charcoalGLSL = `vec3 charcoal(vec3 n){
+  float edge=pow(max(0.,1.-abs(n.z)),2.65);
+  float soft=max(0.,dot(n,normalize(vec3(-.32,.91,.12))));
+  float bounce=max(0.,dot(n,normalize(vec3(.78,-.54,.05))));
+  return vec3(.111,.113,.13)+vec3(.125,.137,.172)*soft*soft+
+    vec3(.066,.061,.062)*bounce*bounce+vec3(.65,.68,.75)*edge*(.68+.32*n.y);
+}`;
+
+// Matte surface with soft contact shadows where an arm or thigh nears the trunk.
+const coverOccluders = {
+  value: Array.from({ length: 8 }, () => new T.Vector4(0, 0, 0, 0)),
+};
+const coverLightGLSL = `
+uniform vec4 neighbours[8];
+varying vec3 worldPoint;
+vec3 coverLight(vec3 viewNormal){
+ vec3 n=normalize((vec4(viewNormal,0.)*viewMatrix).xyz);
+ float blocked=0.;
+ for(int i=0;i<8;i++){
+  vec3 v=neighbours[i].xyz-worldPoint;
+  float d=max(.001,length(v));
+  blocked+=max(0.,dot(n,v/d)) * min(.92,pow(neighbours[i].w/d,2.));
+ }
+ float soft=max(0.,dot(viewNormal,normalize(vec3(-.46,.79,.30))));
+ float rim=pow(1.-abs(viewNormal.z),3.);
+ vec3 base=vec3(.101,.100,.113)+vec3(.159,.16,.18)*soft*soft;
+ base+=vec3(.044,.039,.032)*max(0.,dot(viewNormal,normalize(vec3(.65,-.69,.22))));
+ base+=vec3(.59,.605,.64)*rim*(.74+.26*viewNormal.y);
+ return base*clamp(1.-.42*blocked,.53,1.);
+}`;

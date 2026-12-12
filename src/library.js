@@ -3,6 +3,7 @@ function equipment(
   kind,
   { angle = 1.04, tilt = 0.18, x = 540, y = 914, scale = 245 } = {},
 ) {
+  selectMale("sport");
   j = 0;
   const center = kind === "bench" ? V(-1.5, 0.574, 0) : V(0, 0, 0);
   if (kind === "barbell") bar(center);
@@ -17,11 +18,23 @@ function equipment(
   R.render(S, C);
   c.drawImage(R.domElement, x - scale * 3, y - scale * 3, scale * 6, scale * 6);
 }
+function relaxedArms(sh, s) {
+  const elbow = sh
+    .clone()
+    .add(
+      V(-0.052, -Math.sqrt(0.755 ** 2 - 0.052 ** 2 - 0.165 ** 2), s * 0.165),
+    );
+  const hand = elbow
+    .clone()
+    .add(V(0.14, -Math.sqrt(0.715 ** 2 - 0.14 ** 2 - 0.048 ** 2), s * 0.048));
+  return { elbow, hand };
+}
 function actor({
   motion = "squat",
   phase = 0.85,
   angle = 0.91,
   equipmentVisible = true,
+  character = "sport",
   style = "fiber",
   highlight = "glutes",
   x = 540,
@@ -31,21 +44,28 @@ function actor({
   focus = 0,
   seconds = 0,
 } = {}) {
-  if (!["squat", "thrust"].includes(motion)) throw Error("Unknown motion");
-  hideEquipment = !equipmentVisible;
-  muscleStyle = style;
+  if (!["squat", "thrust", "stand"].includes(motion))
+    throw Error("Unknown motion");
+  const standing = motion === "stand";
+  hideEquipment = standing || !equipmentVisible;
+  selectMale(character);
+  muscleStyle = standing ? "off" : style;
   time = seconds;
   window.audit = [];
   return view(
     motion === "thrust",
-    cl(phase),
+    standing ? 0 : cl(phase),
     y,
     scale,
     angle,
-    { glutes: 0, both: 1, quads: 2, inner: 3, hamstrings: 4 }[highlight] ?? 0,
+    standing
+      ? 5
+      : ({ glutes: 0, both: 1, quads: 2, inner: 3, hamstrings: 4 }[highlight] ??
+          0),
     focus,
     tilt,
     x,
+    standing ? relaxedArms : null,
   );
 }
 function rings(p, x = 540, y = 960) {

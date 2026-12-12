@@ -2,6 +2,60 @@
 
 用第 82 期《深蹲和臀推，哪个更练臀？》的三维小人做竖屏科普短片。人物、杠铃、训练凳、金色肌肉纹路和两种封面共用一套模型。
 
+## v9 封面男生
+
+深蹲时，臀部下缘有一段更长的圆弧，连接大腿根。躯干与四肢在肩和髋连接，屈髋、屈肘、屈膝时为靠近的肢体保留间隙。在肌肉观察室选择「轮廓」可查看灰模。脚本可用 `character: "rounded"` 调用。
+
+![v9 深蹲侧面、斜后方与站姿](docs/rounded-v9.png)
+
+## v8 封面男生
+
+三个观察页面的「封面男生 · v8」使用同一张体表连接肩背、手臂、腰胯和双腿。选择自然站姿观察肩部，或在肌肉观察室中选择深蹲和「轮廓」观察下背到大腿的转折。脚本通过 `character: "continuous"` 调用。
+
+## v7 封面男生
+
+在模型库、肌肉观察室或器材馆中选择「封面男生 · v7」。自然站姿可以旋转观察，深蹲与臀推可以拖动进度。手臂和腿在屈伸时各自使用一张连续的曲面，模型会随姿势改变身体接触处的阴影。脚本通过 `character: "figure"` 调用。
+
+## v6 经典男生
+
+解压后打开 index.html，先看自然站姿。播放可旋转一周，拖动角度即可定格。在同一机位切换 v6、v5 和 v4，或进入肌肉观察室及器材馆查看训练动作。旧脚本省略 character 时沿用运动版。
+
+```js
+wm.actor({ character: "athletic", motion: "stand", angle: Math.PI / 2, tilt: 0 });
+wm.clear();
+wm.actor({ character: "athletic", motion: "squat", phase: 0.96, angle: 0.615 });
+```
+
+## v5 经典男生 · 82
+
+打开 index.html 选深蹲或臀推，在「男性角色」里切换经典和运动版。肌肉观察室和器材馆沿用相同选项。经典版使用哑光炭灰材质、简化的足部和贴合体表的弧形高亮。高亮用于标明肌群位置，亮度不表示肌电数值。
+
+使用 character 为 "classic" 可保留 v5 造型。
+
+```js
+wm.actor({character:"classic",motion:"squat",phase:0.962,angle:0.615,tilt:0.021});
+wm.clear();
+wm.gym("dumbbell",{character:"classic",perform:true,phase:0.7});
+```
+
+## v4 器材馆
+
+解压 [离线模型库](dist/WorkoutMotion-Library.zip) 后打开 **gym.html**。器材馆收录 21 件器材，分为自由重量、力量器械、有氧训练和小器械。点缩略图切换，拖动画面旋转，拖动进度条定格。「透明 PNG」会保存 1080 × 1080 的模型图，不带页面文字或地面光影。
+
+![器材馆的六组动作示意](docs/gym.jpg)
+
+标记「动作」的六件器材可切换人物演示和单独展示。可调训练凳、动感单车、跑步机有机械运动演示。其余器材可旋转观察。颜色仅标示动作涉及的部分肌群。页面下方可复制当前镜头的调用代码。
+
+```js
+// 与模型库共用 1080 × 1920 画布，角度为弧度，phase 取 0 到 1。
+const wm = createWorkoutMotion(THREE, canvas);
+wm.clear();
+wm.gym("rower", { perform: true, phase: 0.8, angle: 0.32, shadow: false });
+const available = Object.keys(wm.inventory);
+```
+
+人物示范可选 `dumbbell`、`kettle`、`ez`、`rack`、`cable`、`rower`。设置 `perform: false` 仅显示器材，设置 `style: "off"` 关闭肌肉高亮。人物往复动作让 phase 从 0 到 1 再回到 0，动感单车和跑步机则循环从 0 到 1。
+
 ## 肌肉观察室
 
 解压 [离线模型库](dist/WorkoutMotion-Library.zip)，打开 **anatomy.html**。选择深蹲、臀推或卧推，切换肌群与机位，可以慢放、定格、隐藏杠铃或保存当前方形画面。橙金色纤维是动作示意，不能用于比较肌电强度或训练效果。

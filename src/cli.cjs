@@ -76,6 +76,8 @@ let html =
   read("src/muscle.js") +
   read("src/pelvis.js") +
   read("src/equipment.js") +
+  read("src/figure.js") +
+  read("src/continuous-body.js") +
   read("src/effects.js") +
   "\n" +
   source +

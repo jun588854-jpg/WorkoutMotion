@@ -22,13 +22,18 @@ function createPelvis() {
   studioMeshes.add(mesh);
   const material = new T.ShaderMaterial({
     uniforms: {
+      classic: { value: 0 },
+      neighbours: coverOccluders,
       enabled: { value: 1 },
       fiber: { value: 1 },
       bend: { value: 0 },
     },
-    vertexShader: `varying vec3 N,P;
- void main(){P=position;N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 N,P;uniform float enabled,fiber,bend;
+    vertexShader: `varying vec3 worldPoint,N,P;
+ void main(){worldPoint=(modelMatrix*vec4(position,1.)).xyz;P=position;N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:
+      charcoalGLSL +
+      coverLightGLSL +
+      `uniform float classic;varying vec3 N,P;uniform float enabled,fiber,bend;
  void main(){
    vec3 n=normalize(N);
    float rim=pow(max(0.,1.-abs(n.z)),2.4);
@@ -53,6 +58,17 @@ function createPelvis() {
    gold+=vec3(.27,.20,.095)*l*l+.26*rim;
    gold+=fiber*(vec3(.46,.34,.166)*line+.107*fine-.055*cos(phase*2.));
    gold*=(.77+.23*seam)*(1.-.24*smoothstep(.39,1.,outline));
+
+   if(classic>.5){
+     graphite=classic>1.5?coverLight(n):charcoal(n);
+     float radius=back+1.45*t*t+.05*(side-.20);if(classic>1.5)radius=back+2.34*t*t+.16*(side-.2);
+     float a=radius*(classic>1.5?115.:152.);
+     float ridge=pow(.5+.5*cos(a),9.)*(1.-smoothstep(1.,3.5,fwidth(a)));
+     float aura=pow(.5+.5*cos(a),1.75);
+     float wrap=smoothstep(-.064,.103,back+.32*(side-.22))*(1.-smoothstep(.14,.295,abs(t)));
+     if(classic>1.5)wrap=smoothstep(-.084,.132,back+.29*(side-.22))*(1.-smoothstep(.12,.308,abs(t)));mask=wrap*smoothstep(.002,.045,side);
+     gold=graphite+vec3(.64,.215,.029)*(.85+.15*bend)+fiber*(vec3(.38,.153,.037)*aura+vec3(.78,.64,.34)*ridge);
+   }
    gl_FragColor=vec4(mix(graphite,gold,enabled*mask),1.);
  }`,
   });
@@ -70,8 +86,12 @@ function createPelvis() {
   function rebuild(sinHalf, cosHalf, spread, stance, bend) {
     // Evaluate one side, then reflect it. Blend the glute with the waist
     // broadly, but keep the transition under the seat tighter.
-    const rad = 0.191 - 0.045 * bend,
-      len = 0.255 + 0.043 * bend;
+    const rad = figureMale
+        ? 0.219 - 0.023 * bend
+        : athleticMale
+          ? 0.178 - 0.032 * bend
+          : 0.191 - 0.045 * bend,
+      len = figureMale ? 0.284 + 0.046 * bend : 0.255 + 0.043 * bend;
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const x = (i - mid) * step,
@@ -87,22 +107,42 @@ function createPelvis() {
         const seatSq =
           ((x + 0.111 - 0.038 * bend) / rad) ** 2 +
           ((y + 0.002 - 0.018 * bend) / len) ** 2;
-        const midZ = 0.184 - 0.056 * y + (stance - 0.226) * 0.4;
+        const midZ =
+          (athleticMale ? 0.17 : 0.184) - 0.056 * y + (stance - 0.226) * 0.4;
         const legSq = th * th + Math.max(0, down - 0.293, -down) ** 2,
           legZ = stance + spread * Math.max(0, down);
         const base = i + j * n + mid * slice;
         for (let k = 0; k <= mid; k++) {
           const z = k * step;
-          const core = (Math.sqrt(coreSq + (z / 0.376) ** 2) - 1) * 0.237;
-          const waist = (Math.sqrt(waistSq + (z / 0.309) ** 2) - 1) * 0.246;
-          const thigh = Math.sqrt(legSq + (z - legZ) ** 2) - 0.215;
+          const core =
+            (Math.sqrt(coreSq + (z / (athleticMale ? 0.353 : 0.376)) ** 2) -
+              1) *
+            0.237;
+          const waist =
+            (Math.sqrt(waistSq + (z / (athleticMale ? 0.337 : 0.309)) ** 2) -
+              1) *
+            0.246;
+          const thigh =
+            Math.sqrt(legSq + (z - legZ) ** 2) - (athleticMale ? 0.202 : 0.215);
           const seat =
-            (Math.sqrt(seatSq + ((z - midZ) / 0.211) ** 2) - 1) * 0.206;
+            (Math.sqrt(
+              seatSq + ((z - midZ) / (athleticMale ? 0.202 : 0.211)) ** 2,
+            ) -
+              1) *
+            0.206;
           const other =
-            (Math.sqrt(seatSq + ((z + midZ) / 0.211) ** 2) - 1) * 0.206;
-          let d = joinField(core, waist, 0.105);
-          d = joinField(d, thigh, 0.123);
-          d = joinField(d, joinField(seat, other, 0.068), 0.103);
+            (Math.sqrt(
+              seatSq + ((z + midZ) / (athleticMale ? 0.202 : 0.211)) ** 2,
+            ) -
+              1) *
+            0.206;
+          let d = joinField(core, waist, athleticMale ? 0.16 : 0.105);
+          d = joinField(d, thigh, athleticMale ? 0.146 : 0.123);
+          d = joinField(
+            d,
+            joinField(seat, other, figureMale ? 0.094 : 0.068),
+            0.103,
+          );
           field[base + k * slice] = field[base - k * slice] = d;
         }
       }
@@ -189,18 +229,31 @@ function createPelvis() {
             legBlend = cl((down - 0.245) / 0.074);
           if (trunkBlend > 0 && top > down) {
             const r = px * cosHalf - py * sinHalf;
-            const ax = 0.038 + (0.039 * Math.abs(pz)) / 0.3;
+            const ax = athleticMale
+              ? -0.048
+              : 0.038 + (0.039 * Math.abs(pz)) / 0.3;
             dx = mix(
               dx,
-              ((r / 0.227) * cosHalf + ax * sinHalf) * 2 * step,
+              ((r / (athleticMale ? 0.244 : 0.227)) * cosHalf + ax * sinHalf) *
+                2 *
+                step,
               trunkBlend,
             );
             dy = mix(
               dy,
-              ((-r / 0.227) * sinHalf + ax * cosHalf) * 2 * step,
+              ((-r / (athleticMale ? 0.244 : 0.227)) * sinHalf + ax * cosHalf) *
+                2 *
+                step,
               trunkBlend,
             );
-            dz = mix(dz, (pz / 0.294) * 0.773 * 2 * step, trunkBlend);
+            dz = mix(
+              dz,
+              (pz / (athleticMale ? 0.337 : 0.294)) *
+                (athleticMale ? 0.727 : 0.773) *
+                2 *
+                step,
+              trunkBlend,
+            );
           } else if (legBlend > 0) {
             const r = px * cosHalf + py * sinHalf,
               lz = Math.abs(pz) - stance - down * spread;
@@ -233,13 +286,15 @@ function createPelvis() {
       up = axis.clone().sub(leg).normalize();
     const half = axis.dot(up),
       s = axis.x * up.y - axis.y * up.x;
-    const stance = fabric ? 0.201 : zone === 3 ? 0.29 : 0.226,
+    let stance = fabric ? 0.201 : zone === 3 ? 0.29 : hipSpan(),
       spread = fabric ? 0.07 : thrust ? 0.094 : zone === 3 ? 0.24 : 0.041;
-    const key = [s, stance, spread, phase].join("/");
+    if (athleticMale && zone !== 3) spread += 0.018;
+    const key = [s, stance, spread, phase, athleticMale, figureMale].join("/");
     if (last !== key) {
       rebuild(s, half, spread, stance, phase);
       last = key;
     }
+    material.uniforms.classic.value = figureMale ? 2 : classicMale ? 1 : 0;
     material.uniforms.enabled.value = zone < 2 && muscleStyle !== "off" ? 1 : 0;
     material.uniforms.fiber.value = muscleStyle === "fiber" ? 1 : 0;
     material.uniforms.bend.value = phase;
