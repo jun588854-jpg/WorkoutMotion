@@ -1,0 +1,14 @@
+[
+  { "id": "stand", "label": "自然站姿", "duration": 2.1 },
+  { "id": "shirt", "label": "宽松上衣站姿", "duration": 2.1 },
+  { "id": "walk", "label": "自然行走", "duration": 1.1 },
+  { "id": "sit", "label": "屈膝坐下", "duration": 1.6 },
+  { "id": "rise", "label": "离椅起身", "duration": 1.4 },
+  { "id": "type", "label": "坐姿打字", "duration": 2.4 },
+  { "id": "waist", "label": "坐姿轻捏腰侧", "duration": 2.6 },
+  { "id": "sofa", "label": "沙发休息", "duration": 2.6 },
+  { "id": "sip", "label": "举瓶饮水", "duration": 3.2 },
+  { "id": "squat", "label": "徒手深蹲", "duration": 2.4 },
+  { "id": "goblet", "label": "哑铃杯式深蹲", "duration": 2.8 },
+  { "id": "raise", "label": "哑铃侧平举", "duration": 2.8 }
+]

@@ -50,21 +50,11 @@ const fs = require("node:fs"),
           )
           .join("/");
       };
-      // The elbow and knee keep a single finite, outward-facing skin at both ends of travel.
+      // Contact constraints still apply at both ends of the full-body rig.
       for (const motion of ["squat", "thrust", "stand"]) {
         for (const phase of [0, 0.5, 1]) {
-          wm.actor({ character: "figure", motion, phase });
-          const limbs = wm
-            .snapshot()
-            .children.filter((o) => o.geometry.hasAttribute("progress"));
-          if (limbs.length !== 4)
-            throw Error("Expected four articulated limbs");
-          for (const { geometry: g } of limbs) {
-            const n = g.attributes.normal.array,
-              p = g.attributes.position.array;
-            if (!n.every(Number.isFinite) || !p.every(Number.isFinite))
-              throw Error("Non-finite limb geometry");
-          }
+          wm.actor({ motion, phase });
+          if (!window.audit.length) throw Error("Missing rig contact data");
           for (const [upper, fore, sole, grip, support] of window.audit) {
             if (
               Math.abs(upper - 0.755) > 1e-4 ||
@@ -72,7 +62,7 @@ const fs = require("node:fs"),
               Math.max(Math.abs(sole), Math.abs(grip), Math.abs(support)) >
                 0.001
             )
-              throw Error("v7 contact or arm lengths");
+              throw Error("Invalid contact or arm lengths");
           }
         }
       }
@@ -142,7 +132,7 @@ const fs = require("node:fs"),
             if (!Number.isFinite(attr.getX(i) + attr.getY(i) + attr.getZ(i)))
               throw Error("Non-finite body vertex: " + label);
         }
-        if (character === "kinetic" && motion === "thrust") {
+        if (motion === "thrust") {
           const pad = meshes.find(
             (m) => m.geometry.type === "BoxGeometry" && m.scale.x > 1,
           );
@@ -162,10 +152,8 @@ const fs = require("node:fs"),
         ["thrust", 0.75],
         ["thrust", 1],
       ]) {
-        for (const character of ["sculpted", "kinetic"]) {
-          wm.actor({ character, motion, phase, style: "off" });
-          checkBody(character, motion, phase);
-        }
+        wm.actor({ motion, phase, style: "off" });
+        checkBody("kinetic", motion, phase);
       }
       // During deep flexion, each ray starts and ends inside a different
       // body part. It must exit the first surface before entering the next.
@@ -211,23 +199,18 @@ const fs = require("node:fs"),
         checkGap("thigh and calf", thigh, knee.value.clone().lerp(ankle, 0.52));
         checkGap("arm and chest", arm, chest.clone().lerp(hip.value, 0.35));
         checkGap("arm and forearm", arm, elbow.value.clone().lerp(grip, 0.6));
-        if (character === "sculpted" || character === "kinetic") {
-          const up = chest.clone().sub(hip.value).normalize();
-          const forward = new THREE.Vector3(up.y, -up.x, 0);
-          // The split between the thighs should never cut into the lower abdomen.
-          for (const t of [0.28, 0.32, 0.36]) {
-            const center = hip.value.clone().lerp(chest, t);
-            const ray = new THREE.Raycaster(center, forward, 0, 0.35);
-            const hit = ray.intersectObject(body, false)[0];
-            if (!hit || hit.distance < 0.18)
-              throw Error("Abdominal crease at squat phase " + phase);
-          }
+        const up = chest.clone().sub(hip.value).normalize();
+        const forward = new THREE.Vector3(up.y, -up.x, 0);
+        // The split between the thighs should never cut into the lower abdomen.
+        for (const t of [0.28, 0.32, 0.36]) {
+          const center = hip.value.clone().lerp(chest, t);
+          const ray = new THREE.Raycaster(center, forward, 0, 0.35);
+          const hit = ray.intersectObject(body, false)[0];
+          if (!hit || hit.distance < 0.18)
+            throw Error("Abdominal crease at squat phase " + phase);
         }
       }
-      checkSquat("rounded", 1);
-      for (const phase of [0.8, 0.9, 0.96, 1])
-        for (const character of ["sculpted", "kinetic"])
-          checkSquat(character, phase);
+      for (const phase of [0.8, 0.9, 0.96, 1]) checkSquat("kinetic", phase);
 
       // Measure the skin itself, independent of camera, highlights and handle.
       // Project the forearm onto the plane across the upper arm to find the
@@ -259,39 +242,29 @@ const fs = require("node:fs"),
       const extended = bicepsRadius("kinetic", 0);
       const halfway = bicepsRadius("kinetic", 0.5);
       const curled = bicepsRadius("kinetic", 1);
-      const baseline =
-        bicepsRadius("sculpted", 1) - bicepsRadius("sculpted", 0);
       // Uniformly thickening the arm should not qualify as contraction.
       if (
         !(extended < halfway && halfway < curled) ||
-        curled - extended < baseline + 0.004
+        curled - extended < 0.004
       )
         throw Error(
-          "No biceps deformation: " + [extended, halfway, curled, baseline],
+          "No biceps deformation: " + [extended, halfway, curled],
         );
       if (Math.abs(curled - bicepsRadius("kinetic", 1, "fiber")) > 1e-5)
         throw Error("Highlight changed arm shape");
-      const athletic = silhouette("athletic", "fiber");
-      if (
-        athletic !== silhouette("athletic", "off") ||
-        athletic === silhouette("classic", "fiber")
-      )
-        throw Error("v6 character");
-      const classic = silhouette("classic", "fiber");
-      if (classic !== silhouette("classic", "off"))
-        throw Error("Highlight changed silhouette");
-      const sport = silhouette("sport", "fiber");
-      if (classic === sport || sport !== silhouette(undefined, "fiber"))
-        throw Error("Character preset regression");
-      if ($("character").value !== "sculpted") throw Error("Default character");
-      $("character").value = "sport";
-      $("character").dispatchEvent(new Event("input"));
+      const shape = silhouette("kinetic", "off");
+      for (const style of ["fiber", "solid", "xray", undefined]) {
+        if (shape !== silhouette(undefined, style))
+          throw Error("Highlight changed silhouette: " + style);
+      }
+      if ($("character")) throw Error("Unexpected model switch");
       paint();
-      $("character").value = "sculpted";
-      $("character").dispatchEvent(new Event("input"));
-      if (!dirty) throw Error("Paused character switch");
+      if ($("style").firstChild.textContent !== "肌肉透视")
+        throw Error("Default anatomy view should use x-ray");
+      $("gear").dispatchEvent(new Event("input"));
+      if (!dirty) throw Error("Paused equipment switch");
 
-      // A frozen shot should not change when the next pose rebuilds the hip mesh.
+      // A frozen shot should not change when the next pose rebuilds the body mesh.
       let frozen, first;
       for (const [motion, highlight] of [
         ["squat", "glutes"],
@@ -302,14 +275,14 @@ const fs = require("node:fs"),
           wm.actor({ motion, phase, highlight, equipmentVisible: false });
           const hip = wm
             .snapshot()
-            .children.find((o) => o.geometry.userData.poseDependent).geometry;
+            .children.find((o) => o.geometry.userData.continuousBody).geometry;
           const coords = hip.attributes.position.array,
             idx = hip.index.array;
           if (!frozen) {
             frozen = coords;
             first = coords.slice();
           }
-          if (hip.drawRange.count < 6000) throw Error("Missing pelvic surface");
+          if (hip.drawRange.count < 6000) throw Error("Missing body surface");
           for (let i = 0; i < hip.drawRange.count; i += 3) {
             for (let j = 0; j < 3; j++) {
               const a = idx[i + j] * 3,

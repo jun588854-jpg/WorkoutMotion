@@ -173,7 +173,7 @@
     <header>
       <b>WORKOUT MOTION　 /　 肌肉观察室</b>
       <nav>
-        <a href="compare.html">肌肉透视</a><a href="gym.html">器材馆</a
+        <a href="studio.html">动作工作室</a><a href="gym.html">器材馆</a
         ><a href="index.html">模型库</a>　<a href="bench.html">卧推工作台</a>
       </nav>
     </header>
@@ -188,28 +188,6 @@
       </section>
       <aside>
         <nav id="motion"></nav>
-        <label
-          >男性角色
-          <select
-            id="character"
-            style="
-              background: #1e2026;
-              color: #ffe0a4;
-              padding: 6px;
-              border: 1px solid #515359;
-              border-radius: 6px;
-            "
-          >
-            <option value="sculpted">封面男生 · v10</option>
-            <option value="kinetic">肌肉透视 · v11</option>
-            <option value="rounded">封面男生 · v9</option>
-            <option value="continuous">封面男生 · v8</option>
-            <option value="figure">封面男生 · v7</option>
-            <option value="athletic">经典男生 · v6</option>
-            <option value="classic">经典 · v5</option>
-            <option value="sport">运动 · v4</option>
-          </select></label
-        >
         <h3>观察肌群</h3>
         <nav id="groups"></nav>
         <p id="note"></p>
@@ -333,7 +311,7 @@
     };
     let motion = "squat",
       target = "both",
-      style = "fiber",
+      style = "xray",
       near = true,
       playing = true,
       last = 0,
@@ -354,14 +332,17 @@
         box.append(b);
       }
     }
+    function updateStyleLabel() {
+      const first = motion === "press" ? "肌纤维" : "肌肉透视";
+      $("style").firstChild.textContent = first;
+      const label = { xray: first, solid: "分区", off: "轮廓" }[style];
+      $("tag").textContent = presets[motion][0] + "　 /　 " + label;
+    }
     function reset() {
       const v = presets[motion][1][target];
       $("angle").value = v[1];
       $("name").textContent = v[0];
-      $("tag").textContent =
-        presets[motion][0] +
-        "　 /　 " +
-        { fiber: "肌纤维", solid: "分区", off: "轮廓" }[style];
+      updateStyleLabel();
       $("note").textContent = v[2];
       dirty = true;
     }
@@ -378,14 +359,11 @@
     buttons("motion", presets, motion, load);
     buttons(
       "style",
-      { fiber: ["肌纤维"], solid: ["分区"], off: ["轮廓"] },
+      { xray: ["肌肉透视"], solid: ["分区"], off: ["轮廓"] },
       style,
       (k) => {
         style = k;
-        $("tag").textContent =
-          presets[motion][0] +
-          "　 /　 " +
-          { fiber: "肌纤维", solid: "分区", off: "轮廓" }[k];
+        updateStyleLabel();
       },
     );
     load(motion);
@@ -410,7 +388,7 @@
       tick = +$("progress").value / 1000;
       dirty = true;
     };
-    for (const id of ["angle", "gear", "character"])
+    for (const id of ["angle", "gear"])
       $(id).oninput = () => (dirty = true);
     let drag = null;
     screenCanvas.onpointerdown = (e) => {
@@ -433,17 +411,9 @@
       const phase = 0.5 - 0.49 * Math.cos(2 * Math.PI * tick),
         angle = (+$("angle").value * Math.PI) / 180,
         equipmentVisible = $("gear").checked;
-      $("character").disabled = motion === "press";
-      const xray = $("character").value === "kinetic" && motion !== "press";
-      const label = xray ? "肌肉透视" : "肌纤维";
-      if ($("style").firstChild.textContent !== label)
-        $("style").firstChild.textContent = label;
-      if (style === "fiber")
-        $("tag").textContent = presets[motion][0] + "　 /　 " + label;
       const common = {
-        character: $("character").value,
         angle,
-        style: xray && style === "fiber" ? "xray" : style,
+        style: motion === "press" && style === "xray" ? "fiber" : style,
         equipmentVisible,
         focus: near ? 1 : 0,
       };
@@ -465,7 +435,7 @@
           phase,
           scale: near ? (motion === "thrust" ? 444 : 452) : 207,
           tilt:
-            xray && motion === "thrust"
+            motion === "thrust"
               ? -0.1
               : near
                 ? target === "hamstrings"

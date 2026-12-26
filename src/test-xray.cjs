@@ -130,8 +130,21 @@ const fs = require("node:fs"),
         if (lit("x") !== legs || lit("y") !== arms || lit("z") !== back)
           throw Error("Wrong muscles in row at " + phase);
       }
-      wm.gym("dumbbell", { ...options, character: "sculpted" });
-      snapshot(0, "v10");
+      // The legacy character keys stay valid, but all use the current rig.
+      for (const character of [
+        undefined, "sport", "classic", "athletic", "figure",
+        "continuous", "rounded", "sculpted", "kinetic",
+      ]) {
+        wm.gym("dumbbell", { character });
+        snapshot(2, "default gym view: " + character);
+        wm.actor({ character, motion: "squat", highlight: "both", phase: 1 });
+        snapshot(4, "default actor view: " + character);
+      }
+      wm.gym("dumbbell", { perform: false });
+      if (wm.snapshot().children.some((m) => m.geometry.userData.continuousBody))
+        throw Error("Unexpected actor in equipment-only mode");
+      wm.actor();
+      snapshot(1, "actor after equipment-only mode");
     });
     assert.deepEqual(errors, []);
     console.log(

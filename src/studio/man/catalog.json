@@ -1,0 +1,92 @@
+[
+  {
+    "id": "stand",
+    "label": "放松站姿",
+    "duration": 2.2
+  },
+  {
+    "id": "face",
+    "label": "头颈近景",
+    "duration": 2.8
+  },
+  {
+    "id": "sit",
+    "label": "坐姿疲劳",
+    "duration": 2.9
+  },
+  {
+    "id": "eat",
+    "label": "抬手进餐",
+    "duration": 2.3
+  },
+  {
+    "id": "push",
+    "label": "坐姿伸手",
+    "duration": 2.5
+  },
+  {
+    "id": "lift",
+    "label": "哑铃弯举",
+    "duration": 1.65
+  },
+  {
+    "id": "run",
+    "label": "加速跑步",
+    "duration": 1.4
+  },
+  {
+    "id": "stretch",
+    "label": "起身伸展",
+    "duration": 2.4
+  },
+  {
+    "id": "cape",
+    "label": "披风蓄力",
+    "duration": 2.3
+  },
+  {
+    "id": "bag",
+    "label": "提起运动包",
+    "duration": 2.2
+  },
+  {
+    "id": "scene/office",
+    "label": "办公室伏案",
+    "duration": 2.9
+  },
+  {
+    "id": "scene/flight",
+    "label": "起身与披风转场",
+    "duration": 5.05
+  },
+  {
+    "id": "scene/sleep",
+    "label": "日落与清晨对照",
+    "duration": 14.54
+  },
+  {
+    "id": "scene/alarm",
+    "label": "床头闹钟",
+    "duration": 1.18
+  },
+  {
+    "id": "scene/pressure",
+    "label": "思绪聚拢",
+    "duration": 2.9
+  },
+  {
+    "id": "scene/relief",
+    "label": "训练放松",
+    "duration": 3.3
+  },
+  {
+    "id": "scene/sprint",
+    "label": "心口发光加速跑",
+    "duration": 3.63
+  },
+  {
+    "id": "scene/depart",
+    "label": "提包飞离",
+    "duration": 2.28
+  }
+]

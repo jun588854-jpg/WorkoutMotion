@@ -3,7 +3,7 @@ function equipment(
   kind,
   { angle = 1.04, tilt = 0.18, x = 540, y = 914, scale = 245 } = {},
 ) {
-  selectMale("sport");
+  selectMale(undefined, false);
   j = 0;
   const center = kind === "bench" ? V(-1.5, 0.574, 0) : V(0, 0, 0);
   if (kind === "barbell") bar(center);
@@ -34,8 +34,8 @@ function actor({
   phase = 0.85,
   angle = 0.91,
   equipmentVisible = true,
-  character = "sport",
-  style = character === "kinetic" ? "xray" : "fiber",
+  character = "kinetic",
+  style = "xray",
   opacityUnderSkin = 1,
   highlight = "glutes",
   x = 540,

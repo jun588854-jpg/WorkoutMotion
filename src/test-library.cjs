@@ -17,12 +17,17 @@ const fs = require("fs"),
   });
   try {
     const page = await browser.newPage();
-    page.on("pageerror", (e) => console.error(e));
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(
       pathToFileURL(require("path").resolve("out/library/index.html")).href,
     );
     const result = await page.evaluate(() => {
       play(false);
+      if ($("character") || document.querySelector('a[href="compare.html"]'))
+        throw Error("Outdated model selector or comparison page");
+      if (!document.querySelector('a[href="studio.html"]'))
+        throw Error("Missing studio link");
       const output = document.createElement("canvas");
       output.width = 200 * Object.keys(names).length;
       output.height = 355;
@@ -37,6 +42,15 @@ const fs = require("fs"),
         paint();
         const group = wm.snapshot();
         if (!group.children.length) throw Error(k);
+        const bodies = group.children.filter(
+          (m) => m.geometry.userData.continuousBody,
+        );
+        const isActor = ["stand", "squat", "thrust"].includes(k);
+        if (bodies.length !== Number(isActor))
+          throw Error("Unexpected number of characters for " + k);
+        if (isActor && k !== "stand" &&
+            !bodies[0].material.uniforms.bellyCount.value)
+          throw Error("Missing x-ray overlay for " + k);
         output.getContext("2d").drawImage(canvas, 200 * i, 0, 200, 355);
         return {
           k,
@@ -48,6 +62,7 @@ const fs = require("fs"),
         };
       });
     });
+    if (errors.length) throw Error(errors.join("\n"));
     fs.writeFileSync(
       "out/library/test.jpg",
       Buffer.from(result.pop().jpg.split(",")[1], "base64"),

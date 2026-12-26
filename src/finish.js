@@ -119,22 +119,15 @@ function wrapBand(a, b, start, end, r, k) {
   seg(a.clone().lerp(b, start), a.clone().lerp(b, end), r, r, k, cyl, 0);
 }
 
-let kineticMale = false,
-  sculptedMale = false,
-  roundedMale = false,
-  smoothMale = false,
-  figureMale = false,
-  classicMale = false,
-  athleticMale = false;
-function selectMale(character) {
-  kineticMale = character === "kinetic";
-  sculptedMale = kineticMale || character === "sculpted";
-  roundedMale = sculptedMale || character === "rounded";
-  smoothMale = roundedMale || character === "continuous";
-  figureMale = smoothMale || character === "figure";
-  athleticMale = figureMale || character === "athletic";
-  classicMale = athleticMale || character === "classic";
+// All character names, including former presets, use the same active rig.
+// Standalone equipment and the separate bench studio keep their own proportions.
+let kineticMale, sculptedMale, roundedMale, smoothMale,
+  figureMale, classicMale, athleticMale;
+function selectMale(_character = "kinetic", withActor = true) {
+  kineticMale = sculptedMale = roundedMale = smoothMale =
+    figureMale = classicMale = athleticMale = !!withActor;
 }
+selectMale("kinetic", typeof kineticAnatomy === "function");
 function shoulderSpan() {
   return athleticMale ? 0.477 : 0.413;
 }

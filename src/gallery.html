@@ -96,9 +96,9 @@
       <small>WORKOUT MOTION　/　01</small>
       <h1>模型与动效库</h1>
       <a
-        href="compare.html"
+        href="studio.html"
         style="color: #ffd163; display: block; margin-bottom: 12px"
-        >肌肉透视 · 动作演示与对照 →</a
+        >动作工作室 · 人物与场景 →</a
       >
       <a
         href="gym.html"
@@ -116,28 +116,6 @@
         >打开女生卧推与产品动效 →</a
       >
       <div id="items"></div>
-      <label
-        >男性角色
-        <select
-          id="character"
-          style="
-            background: #1e2026;
-            color: #ffe0a4;
-            padding: 6px;
-            border: 1px solid #515359;
-            border-radius: 6px;
-          "
-        >
-          <option value="sculpted">封面男生 · v10</option>
-          <option value="kinetic">肌肉透视 · v11</option>
-          <option value="rounded">封面男生 · v9</option>
-          <option value="continuous">封面男生 · v8</option>
-          <option value="figure">封面男生 · v7</option>
-          <option value="athletic">经典男生 · v6</option>
-          <option value="classic">经典 · v5</option>
-          <option value="sport">运动 · v4</option>
-        </select></label
-      >
       <label
         >高亮肌群<select id="muscle">
           <option value="glutes">臀肌</option>
@@ -201,7 +179,6 @@
         barbell: 64,
       }[k];
       spin = +$("angle").value;
-      $("character").disabled = !["stand", "squat", "thrust"].includes(kind);
       $("muscle").disabled = kind !== "squat";
       $("pose").disabled = !["squat", "thrust"].includes(kind);
       for (const el of $("items").children)
@@ -239,8 +216,7 @@
       if (actor) {
         Object.assign(options, {
           motion: kind,
-          character: $("character").value,
-          style: $("character").value === "kinetic" ? "xray" : "fiber",
+          style: "xray",
           phase,
           seconds: +t.toFixed(2),
           highlight: kind === "squat" ? $("muscle").value : "glutes",

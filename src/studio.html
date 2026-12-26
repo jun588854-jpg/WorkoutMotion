@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>动作与场景 · WorkoutMotion</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --paper: #0c1015;
+        --edge: #2a313b;
+        --snow: #f0f1ed;
+        --gold: #f3c584;
+        --soft: #9da8b5;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--snow);
+        font:
+          15px/1.5 "Microsoft YaHei",
+          system-ui,
+          sans-serif;
+      }
+      header,
+      main,
+      footer {
+        width: min(1120px, 94vw);
+        margin: auto;
+      }
+      header,
+      footer,
+      .row,
+      .item,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        height: 74px;
+        border-bottom: 1px solid var(--edge);
+      }
+      header strong {
+        font: bold italic 20px Arial;
+        letter-spacing: 0.02em;
+      }
+      header em {
+        color: var(--gold);
+      }
+      a {
+        color: var(--soft);
+        text-decoration: none;
+      }
+      a:hover {
+        color: var(--snow);
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(300px, 1fr) minmax(330px, 1.18fr);
+        gap: clamp(30px, 5vw, 72px);
+        margin-top: 26px;
+      }
+      section {
+        min-width: 0;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 28px;
+        font-weight: 650;
+        letter-spacing: 0.06em;
+      }
+      small,
+      #tot,
+      #desc,
+      footer {
+        color: var(--soft);
+        font-size: 13px;
+      }
+      button,
+      input {
+        color: inherit;
+        font: inherit;
+        outline-offset: 4px;
+      }
+      button {
+        background: none;
+        border: 1px solid var(--edge);
+        border-radius: 7px;
+        padding: 8px 14px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #202835;
+      }
+      #find {
+        width: 100%;
+        margin: 16px 0 8px;
+        border: 1px solid var(--edge);
+        border-radius: 9px;
+        padding: 11px 14px;
+        background: #141a21;
+      }
+      nav {
+        gap: 4px;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        padding: 8px 0 15px;
+      }
+      nav button {
+        border: none;
+        padding: 6px 11px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      nav button[aria-pressed="true"] {
+        background: #493b2e;
+        color: var(--gold);
+      }
+      #items {
+        height: clamp(280px, calc(100vh - 343px), 785px);
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #3b4654 transparent;
+        border-top: 1px solid var(--edge);
+      }
+      .item {
+        width: 100%;
+        text-align: left;
+        border: none;
+        border-radius: 0;
+        border-bottom: 1px solid var(--edge);
+        padding: 13px 14px;
+        justify-content: flex-start;
+      }
+      .item span:first-child {
+        color: var(--soft);
+        font-size: 13px;
+        letter-spacing: 0.03em;
+        width: 62px;
+      }
+      .item b {
+        font-weight: 500;
+        display: block;
+      }
+      code,
+      .item small,
+      #time {
+        font:
+          13px/1.6 Consolas,
+          monospace;
+        color: #a2afbe;
+      }
+      .item time {
+        margin-left: auto;
+        color: var(--soft);
+        font:
+          14px Consolas,
+          monospace;
+      }
+      .item[aria-pressed="true"] {
+        background: #212632;
+        box-shadow: inset 3px 0 var(--gold);
+      }
+      .item[aria-pressed="true"] b {
+        color: var(--gold);
+      }
+      #stage {
+        overflow: hidden;
+        position: relative;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(
+          ellipse at 50% 47%,
+          #344150,
+          #141a21 63%,
+          #10141b
+        );
+        border: 1px solid var(--edge);
+        border-radius: 14px;
+      }
+      canvas {
+        display: block;
+        height: clamp(350px, calc(100vh - 325px), 770px);
+        max-width: 100%;
+        object-fit: contain;
+      }
+      #stamp {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        color: #96a0ae;
+        font:
+          12px Consolas,
+          monospace;
+        letter-spacing: 0.09em;
+      }
+      #info {
+        margin: 12px 0 6px;
+      }
+      h2 {
+        font-size: 21px;
+        font-weight: 600;
+      }
+      #play {
+        min-width: 68px;
+      }
+      #timeline {
+        width: 100%;
+        min-width: 40px;
+        accent-color: var(--gold);
+        cursor: pointer;
+      }
+      #time {
+        white-space: nowrap;
+      }
+      #usage {
+        margin-top: 14px;
+        background: #141a22;
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      #usage button {
+        background: var(--gold);
+        border: none;
+        color: #171513;
+        font-weight: bold;
+        white-space: nowrap;
+      }
+      #code {
+        color: #ebd6b6;
+        user-select: all;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        border-top: 1px solid var(--edge);
+        padding: 14px 0 28px;
+        margin-top: 30px;
+      }
+      @media (max-width: 780px) {
+        main {
+          display: flex;
+          flex-direction: column-reverse;
+          gap: 18px;
+          margin-top: 12px;
+        }
+        header {
+          height: 55px;
+        }
+        h1 {
+          font-size: 21px;
+        }
+        canvas {
+          height: min(48vh, 110vw);
+        }
+        nav button {
+          padding: 6px 8px;
+        }
+        #items {
+          height: 370px;
+        }
+        #usage {
+          margin-top: 9px;
+        }
+        button {
+          font-size: 13px;
+        }
+        footer {
+          flex-wrap: wrap;
+        }
+        header strong {
+          font-size: 17px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>WORKOUT<em>MOTION</em></strong
+      ><a href="index.html">返回模型库 ↗</a>
+    </header>
+    <main>
+      <section>
+        <div class="row">
+          <h1>动作与场景</h1>
+          <span id="tot"></span>
+        </div>
+        <input
+          id="find"
+          type="search"
+          placeholder="搜索名称或 ID，例如跑步、哑铃、sleep"
+          aria-label="搜索素材"
+        />
+        <nav id="groups" aria-label="素材分类"></nav>
+        <div id="items"></div>
+      </section>
+      <section>
+        <div id="stage">
+          <canvas id="frame" width="1080" height="1920"></canvas
+          ><span id="stamp">1080 × 1920</span>
+        </div>
+        <div class="row" id="info">
+          <h2 id="name"></h2>
+          <button id="save">导出当前帧</button>
+        </div>
+        <div class="row">
+          <button id="play">暂停</button
+          ><input
+            id="timeline"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            aria-label="动作进度"
+          /><span id="time"></span>
+        </div>
+        <div class="row" id="usage">
+          <code id="code"></code><button id="copy">复制调用</button>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <span>进度从 0 到 1，可跟随镜头自由变速。</span>
+      <div>
+        <a href="anatomy.html">肌肉观察室</a>　<a href="gym.html">器材馆</a>　<a
+          href="bench.html"
+          >卧推</a
+        >
+      </div>
+    </footer>
+    <script src="three.min.js"></script>
+    <script src="workout-motion.js"></script>
+    <script src="studio.js"></script>
+    <script>
+      if (!new URLSearchParams(location.search).has("test")) {
+        const $ = (id) => document.getElementById(id);
+        const groups = {
+          all: "全部",
+          man: "男模",
+          woman: "女模",
+          training: "训练",
+          scene: "场景",
+          gym: "器材",
+        };
+        const studio = createWorkoutStudio(THREE, $("frame")),
+          list = studio.list;
+        let active =
+            list.find((a) => a.id === location.hash.slice(1)) ||
+            list.find((a) => a.id === "scene/sprint"),
+          group = "all",
+          pos = 0.7,
+          last = performance.now(),
+          playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const buttons = {};
+        function render() {
+          studio.draw(active.id, pos);
+          $("timeline").value = Math.round(pos * 1000);
+          $("time").textContent =
+            (pos * active.duration).toFixed(2) +
+            " / " +
+            active.duration.toFixed(2) +
+            " s";
+          $("code").textContent =
+            'studio.draw("' + active.id + '", ' + pos.toFixed(3) + ");";
+        }
+        function choose(a) {
+          active = a;
+          pos = 0.36;
+          last = performance.now();
+          $("name").textContent = a.label;
+          for (const b of $("items").children)
+            b.setAttribute("aria-pressed", b.dataset.id === active.id);
+          try {
+            history.replaceState(null, "", "#" + active.id);
+          } catch {}
+          render();
+        }
+        function refresh() {
+          const term = $("find").value.trim().toLowerCase();
+          $("items").replaceChildren();
+          for (const a of list) {
+            const kind = a.id.split("/")[0];
+            if (
+              (group !== "all" && kind !== group) ||
+              !(groups[kind] + a.label + a.id).toLowerCase().includes(term)
+            )
+              continue;
+            const el = document.createElement("button");
+            el.className = "item";
+            el.dataset.id = a.id;
+            el.innerHTML =
+              "<span>" +
+              groups[kind] +
+              "</span><span><b>" +
+              a.label +
+              "</b><small>" +
+              a.id +
+              "</small></span><time>" +
+              a.duration.toFixed(2) +
+              " s</time>";
+            el.setAttribute("aria-pressed", active.id === a.id);
+            el.onclick = () => choose(a);
+            $("items").append(el);
+          }
+          $("tot").textContent =
+            $("items").childElementCount + " / " + list.length + " 项";
+          if (!$("items").childElementCount)
+            $("items").textContent = "没有匹配的素材，试试切换分类。";
+          for (const [key, b] of Object.entries(buttons))
+            b.setAttribute("aria-pressed", key === group);
+        }
+        for (const [key, label] of Object.entries(groups)) {
+          const b = (buttons[key] = document.createElement("button"));
+          b.textContent = label;
+          b.onclick = () => {
+            group = key;
+            refresh();
+          };
+          $("groups").append(b);
+        }
+        function play(next) {
+          last = performance.now();
+          playing = next;
+          $("play").textContent = playing ? "暂停" : "播放";
+        }
+        $("find").oninput = refresh;
+        $("play").onclick = () => play(!playing);
+        $("timeline").oninput = () => {
+          play(false);
+          pos = Number($("timeline").value) / 1000;
+          render();
+        };
+        $("copy").onclick = async () => {
+          play(false);
+          const code = $("code").textContent;
+          try {
+            await navigator.clipboard.writeText(code);
+            $("copy").textContent = "已复制";
+          } catch {
+            let range = document.createRange();
+            range.selectNodeContents($("code"));
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+            $("copy").textContent = "按 Ctrl+C";
+          }
+          setTimeout(() => ($("copy").textContent = "复制调用"), 1600);
+        };
+        $("save").onclick = () => {
+          const a = document.createElement("a");
+          a.href = $("frame").toDataURL("image/png");
+          a.download =
+            active.id.replace("/", "-") + "-" + Math.round(pos * 1000) + ".png";
+          a.click();
+        };
+        function tick(now) {
+          if (playing && now - last >= 1000 / 30) {
+            pos = (pos + (now - last) / 1000 / active.duration) % 1;
+            last = now;
+            render();
+          }
+          requestAnimationFrame(tick);
+        }
+        refresh();
+        choose(active);
+        play(playing);
+        requestAnimationFrame(tick);
+      }
+    </script>
+  </body>
+</html>

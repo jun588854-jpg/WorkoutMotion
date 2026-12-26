@@ -29,6 +29,7 @@ const fs = require("node:fs"),
 
     const result = await page.evaluate(() => {
       play(false);
+      if ($("character")) throw Error("Unexpected model switch");
       const checks = [];
       for (const key of keys) {
         for (const active of items[key][6] ? [false, true] : [false]) {

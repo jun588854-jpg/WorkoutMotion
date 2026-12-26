@@ -326,7 +326,7 @@
     <header>
       <strong>WORKOUT MOTION　 /　 器材馆</strong>
       <nav>
-        <a href="compare.html">肌肉透视</a>　<a href="index.html">模型库</a>　<a
+        <a href="studio.html">动作工作室</a>　<a href="index.html">模型库</a>　<a
           href="anatomy.html"
           >肌肉观察室</a
         >　<a href="bench.html">卧推工作台</a>
@@ -389,28 +389,6 @@
           <label><input type="checkbox" id="glow" checked /> 肌肉高亮</label
           ><button id="reset">重置机位</button>
         </div>
-        <label
-          >男性角色
-          <select
-            id="character"
-            style="
-              background: #1e2026;
-              color: #ffe0a4;
-              padding: 6px;
-              border: 1px solid #515359;
-              border-radius: 6px;
-            "
-          >
-            <option value="sculpted">封面男生 · v10</option>
-            <option value="kinetic">肌肉透视 · v11</option>
-            <option value="rounded">封面男生 · v9</option>
-            <option value="continuous">封面男生 · v8</option>
-            <option value="figure">封面男生 · v7</option>
-            <option value="athletic">经典男生 · v6</option>
-            <option value="classic">经典 · v5</option>
-            <option value="sport">运动 · v4</option>
-          </select></label
-        >
         <details>
           <summary>复用当前镜头的代码</summary>
           <pre id="code"></pre>
@@ -461,7 +439,6 @@
           : "拖动画面旋转";
       $("solo").classList.toggle("on", !perform);
       $("demo").classList.toggle("on", perform);
-      $("character").disabled = !perform;
       $("glow").disabled = !perform;
       $("az").value = Math.round(
         ((perform
@@ -505,12 +482,7 @@
         angle,
         tilt: Math.tan((+$("tilt").value * Math.PI) / 180),
         zoom: +$("zoom").value / 100,
-        character: $("character").value,
-        style: $("glow").checked
-          ? $("character").value === "kinetic"
-            ? "xray"
-            : "fiber"
-          : "off",
+        style: $("glow").checked ? "xray" : "off",
         shadow: !alpha,
       };
       wm.clear();
@@ -545,7 +517,7 @@
     $("reset").onclick = () => show(kind, perform);
     $("demo").onclick = () => show(kind, true);
     $("solo").onclick = () => show(kind, false);
-    $("character").onchange = $("glow").onchange = () => {
+    $("glow").onchange = () => {
       $("cue").textContent =
         items[kind][0] + ($("glow").checked ? "　·　" + items[kind][6] : "");
       dirty = true;

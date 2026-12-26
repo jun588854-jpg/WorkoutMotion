@@ -589,8 +589,8 @@ function gym(
     angle,
     tilt = 0.17,
     perform = true,
-    character = "sport",
-    style = character === "kinetic" ? "xray" : "fiber",
+    character = "kinetic",
+    style = "xray",
     opacityUnderSkin = 1,
     zoom = 1,
     x = 540,
@@ -611,7 +611,7 @@ function gym(
   const parts = gymParts;
   j = 0;
   time = p * 3;
-  selectMale(demo ? character : "sport");
+  selectMale(character, demo);
   xrayOpacity = cl(opacityUnderSkin);
   muscleStyle = style;
   window.audit = [];
